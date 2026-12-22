@@ -3,28 +3,44 @@
 import { useState, useEffect, useRef } from 'react';
 import { MapPin } from 'lucide-react';
 
-export interface SelectedAddress {
+export type SelectedAddress = {
   label: string;
   lat: number;
   lon: number;
-}
+};
 
-interface AddressInputProps {
+type AddressInputProps = {
   label: string;
   placeholder: string;
   value: string;
-  onChange: (value: string) => void;
-  onSelect: (address: SelectedAddress) => void;
+  onChange: (val: string) => void;
+  onSelect: (addr: SelectedAddress) => void;
   iconColor?: string;
-}
+};
 
-interface ApiFeature {
-  properties: {
-    label: string;
-  };
+type PhotonFeature = {
   geometry: {
     coordinates: [number, number]; // [lon, lat]
   };
+  properties: {
+    name?: string;
+    housenumber?: string;
+    street?: string;
+    postcode?: string;
+    city?: string;
+    state?: string;
+    country?: string;
+  };
+};
+
+function formatPhotonLabel(p: PhotonFeature['properties']): string {
+  const streetPart = [p.housenumber, p.street].filter(Boolean).join(' ');
+  const mainPart =
+    p.name && streetPart && !p.name.toLowerCase().includes(streetPart.toLowerCase())
+      ? `${p.name}, ${streetPart}`
+      : p.name || streetPart;
+  const cityPart = [p.postcode, p.city].filter(Boolean).join(' ');
+  return [mainPart, cityPart].filter(Boolean).join(', ');
 }
 
 export default function AddressInput({
@@ -37,11 +53,13 @@ export default function AddressInput({
 }: AddressInputProps) {
   const [suggestions, setSuggestions] = useState<SelectedAddress[]>([]);
   const [open, setOpen] = useState(false);
-  const wrapperRef = useRef<HTMLDivElement>(null);
+  const [loading, setLoading] = useState(false);
+  const containerRef = useRef<HTMLDivElement>(null);
 
+  // Ferme la liste si on clique à l'extérieur
   useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {
-      if (wrapperRef.current && !wrapperRef.current.contains(e.target as Node)) {
+      if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
         setOpen(false);
       }
     };
@@ -49,35 +67,54 @@ export default function AddressInput({
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
 
+  // Recherche via Photon (OpenStreetMap) avec un petit délai (debounce 250ms)
   useEffect(() => {
-    if (value.trim().length < 3 || !open) {
+    const q = value.trim();
+    if (q.length < 3) {
       setSuggestions([]);
       return;
     }
 
     const timer = setTimeout(async () => {
+      setLoading(true);
       try {
-        const res = await fetch(
-          `https://api-adresse.data.gouv.fr/search/?q=${encodeURIComponent(value)}&limit=5`
-        );
+        // Priorise les résultats autour de Marseille (lat/lon)
+        const url = `https://photon.komoot.io/api/?q=${encodeURIComponent(
+          q
+        )}&lang=fr&limit=6&lat=43.2965&lon=5.3698`;
+        const res = await fetch(url);
         const data = await res.json();
-        const items: SelectedAddress[] = (data.features || []).map((f: ApiFeature) => ({
-          label: f.properties.label,
-          lon: f.geometry.coordinates[0],
-          lat: f.geometry.coordinates[1],
-        }));
-        setSuggestions(items);
+
+        const features: PhotonFeature[] = data.features || [];
+        const formatted: SelectedAddress[] = [];
+        const seen = new Set<string>();
+
+        for (const f of features) {
+          const formattedLabel = formatPhotonLabel(f.properties);
+          if (!formattedLabel || seen.has(formattedLabel)) continue;
+          seen.add(formattedLabel);
+          formatted.push({
+            label: formattedLabel,
+            lon: f.geometry.coordinates[0],
+            lat: f.geometry.coordinates[1],
+          });
+        }
+
+        setSuggestions(formatted);
       } catch (err) {
-        console.error('Erreur autocomplétion:', err);
+        console.error('Erreur recherche adresse:', err);
+        setSuggestions([]);
+      } finally {
+        setLoading(false);
       }
-    }, 300);
+    }, 250);
 
     return () => clearTimeout(timer);
-  }, [value, open]);
+  }, [value]);
 
   return (
-    <div ref={wrapperRef} className="relative">
-      <label className="flex items-center gap-1 text-xs text-zinc-400 mb-1">
+    <div ref={containerRef} className="relative">
+      <label className="flex items-center gap-1 text-xs text-zinc-300 mb-1">
         <MapPin className={`w-3.5 h-3.5 ${iconColor}`} /> {label}
       </label>
       <input
@@ -90,22 +127,26 @@ export default function AddressInput({
         }}
         onFocus={() => setOpen(true)}
         placeholder={placeholder}
-        className="w-full rounded-lg bg-zinc-950 border border-zinc-800 px-3 py-2 text-sm focus:outline-none focus:border-amber-400"
+        autoComplete="off"
+        className="w-full rounded-lg bg-zinc-950/80 border border-zinc-700/70 px-3 py-2 text-sm focus:outline-none focus:border-amber-400"
       />
-      {open && suggestions.length > 0 && (
-        <ul className="absolute z-20 left-0 right-0 mt-1 bg-zinc-900 border border-zinc-700 rounded-lg shadow-xl max-h-56 overflow-y-auto">
+
+      {open && (loading || suggestions.length > 0) && (
+        <ul className="absolute z-30 mt-1 w-full rounded-lg bg-zinc-900 border border-zinc-700 shadow-xl max-h-60 overflow-y-auto">
+          {loading && suggestions.length === 0 && (
+            <li className="px-3 py-2 text-xs text-zinc-400">Recherche...</li>
+          )}
           {suggestions.map((item, idx) => (
-            <li key={idx}>
-              <button
-                type="button"
-                onClick={() => {
-                  onSelect(item);
-                  setOpen(false);
-                }}
-                className="w-full text-left px-3 py-2.5 text-sm text-zinc-200 hover:bg-zinc-800 border-b border-zinc-800/50 last:border-b-0 cursor-pointer"
-              >
-                {item.label}
-              </button>
+            <li
+              key={`${item.label}-${idx}`}
+              onClick={() => {
+                onSelect(item);
+                setOpen(false);
+              }}
+              className="px-3 py-2.5 text-sm text-zinc-200 hover:bg-zinc-800 hover:text-amber-400 cursor-pointer border-b border-zinc-800/60 last:border-b-0 flex items-start gap-2"
+            >
+              <MapPin className={`w-4 h-4 shrink-0 mt-0.5 ${iconColor}`} />
+              <span>{item.label}</span>
             </li>
           ))}
         </ul>
