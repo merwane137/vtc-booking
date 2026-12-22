@@ -37,6 +37,11 @@ export default function Home() {
   const [submitted, setSubmitted] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  // Date minimale autorisée pour le champ HTML (maintenant, au format YYYY-MM-DDTHH:mm)
+  const now = new Date();
+  now.setMinutes(now.getMinutes() - now.getTimezoneOffset());
+  const minDateTime = now.toISOString().slice(0, 16);
+
   // Calcul automatique via OSRM dès que les 2 points sont sélectionnés
   useEffect(() => {
     if (!pickupCoords || !dropoffCoords) {
@@ -78,24 +83,49 @@ export default function Home() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setLoading(true);
     setError(null);
+
+    // 1. Vérification du téléphone (format français : 0X XX XX XX XX ou +33 X XX XX XX XX)
+    const cleanedPhone = formData.client_phone.replace(/[\s.-]/g, '');
+    const phoneRegex = /^(?:(?:\+|00)33|0)[1-9]\d{8}$/;
+    if (!phoneRegex.test(cleanedPhone)) {
+      setError('Veuillez saisir un numéro de téléphone français valide (ex : 06 12 34 56 78).');
+      return;
+    }
+
+    // 2. Vérification de l'email (s'il est renseigné)
+    if (formData.client_email.trim() !== '') {
+      const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+      if (!emailRegex.test(formData.client_email.trim())) {
+        setError('Veuillez saisir une adresse email valide (ex : nom@domaine.fr).');
+        return;
+      }
+    }
+
+    // 3. Vérification de la date (obligatoirement dans le futur)
+    const selectedDate = new Date(formData.pickup_datetime);
+    if (isNaN(selectedDate.getTime()) || selectedDate <= new Date()) {
+      setError('La date et l’heure de prise en charge doivent être dans le futur.');
+      return;
+    }
+
+    setLoading(true);
 
     try {
       const { error: insertError } = await supabase.from('reservations').insert([
         {
-          client_name: formData.client_name,
-          client_phone: formData.client_phone,
-          client_email: formData.client_email || null,
+          client_name: formData.client_name.trim(),
+          client_phone: formData.client_phone.trim(),
+          client_email: formData.client_email.trim() || null,
           pickup_address: formData.pickup_address,
           dropoff_address: formData.dropoff_address,
-          pickup_datetime: new Date(formData.pickup_datetime).toISOString(),
+          pickup_datetime: selectedDate.toISOString(),
           passengers: formData.passengers,
           luggage: formData.luggage,
           estimated_price: estimate?.price ?? null,
           distance_km: estimate?.distanceKm ?? null,
           duration_min: estimate?.durationMin ?? null,
-          notes: formData.notes || null,
+          notes: formData.notes.trim() || null,
           status: 'pending',
         },
       ]);
@@ -108,9 +138,9 @@ export default function Home() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           type: 'received',
-          to: formData.client_email || null,
-          clientName: formData.client_name,
-          clientPhone: formData.client_phone,
+          to: formData.client_email.trim() || null,
+          clientName: formData.client_name.trim(),
+          clientPhone: formData.client_phone.trim(),
           pickup: formData.pickup_address,
           dropoff: formData.dropoff_address,
           datetime: formData.pickup_datetime,
@@ -281,6 +311,7 @@ export default function Home() {
                     <input
                       required
                       type="tel"
+                      inputMode="tel"
                       name="client_phone"
                       value={formData.client_phone}
                       onChange={handleChange}
@@ -358,6 +389,7 @@ export default function Home() {
                     required
                     type="datetime-local"
                     name="pickup_datetime"
+                    min={minDateTime}
                     value={formData.pickup_datetime}
                     onChange={handleChange}
                     className="w-full rounded-lg bg-zinc-950/80 border border-zinc-700/70 px-3 py-2 text-sm focus:outline-none focus:border-amber-400 [color-scheme:dark]"
