@@ -260,7 +260,7 @@ export default function Home() {
 
             <div className="grid grid-cols-2 gap-4">
               <div className="p-4 rounded-xl bg-zinc-900/70 backdrop-blur-md border border-zinc-700/60">
-                <p className="font-semibold text-amber-400">Aéroport Marseille</p>
+                <p className="font-semibold text-amber-400">Aéroport Marseille Provence</p>
                 <p className="text-sm text-zinc-300 mt-1">À partir de 40 €</p>
               </div>
               <div className="p-4 rounded-xl bg-zinc-900/70 backdrop-blur-md border border-zinc-700/60">
