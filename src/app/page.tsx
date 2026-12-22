@@ -102,23 +102,22 @@ export default function Home() {
 
       if (insertError) throw insertError;
 
-      if (formData.client_email) {
-        fetch('/api/send-email', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            type: 'received',
-            to: formData.client_email,
-            clientName: formData.client_name,
-            pickup: formData.pickup_address,
-            dropoff: formData.dropoff_address,
-            datetime: formData.pickup_datetime,
-            price: estimate?.price ?? null,
-          }),
-        }).catch(() => {});
-      }
+      // Envoi automatique des emails (client + chauffeur)
+      fetch('/api/send-email', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          type: 'received',
+          to: formData.client_email || null,
+          clientName: formData.client_name,
+          clientPhone: formData.client_phone,
+          pickup: formData.pickup_address,
+          dropoff: formData.dropoff_address,
+          datetime: formData.pickup_datetime,
+          price: estimate?.price ?? null,
+        }),
+      }).catch(() => {});
 
-      
       setSubmitted(true);
     } catch (err: unknown) {
       const message =
@@ -170,6 +169,9 @@ export default function Home() {
               </span>
             </div>
             <div className="flex items-center gap-4">
+              <Link href="/suivi" className="text-xs text-zinc-300 hover:text-amber-400">
+                Mes courses
+              </Link>
               <Link href="/admin" className="text-xs text-zinc-400 hover:text-zinc-200">
                 Espace chauffeur
               </Link>
