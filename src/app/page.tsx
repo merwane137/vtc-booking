@@ -8,7 +8,7 @@ import AddressInput, { SelectedAddress } from '@/components/AddressInput';
 
 // Grille tarifaire modifiable facilement
 const BASE_FARE = 10; // Prise en charge (€)
-const PRICE_PER_KM = 1.9; // Prix au km (€)
+const PRICE_PER_KM = 1.72; // Prix au km (€)
 const MIN_FARE = 25; // Course minimum (€)
 
 export default function Home() {
@@ -200,11 +200,11 @@ export default function Home() {
             <div className="grid grid-cols-2 gap-4">
               <div className="p-4 rounded-xl bg-zinc-900/70 backdrop-blur-md border border-zinc-700/60">
                 <p className="font-semibold text-amber-400">Aéroport Marseille</p>
-                <p className="text-sm text-zinc-300 mt-1">À partir de 60 €</p>
+                <p className="text-sm text-zinc-300 mt-1">À partir de 40 €</p>
               </div>
               <div className="p-4 rounded-xl bg-zinc-900/70 backdrop-blur-md border border-zinc-700/60">
                 <p className="font-semibold text-amber-400">Gare Saint-Charles</p>
-                <p className="text-sm text-zinc-300 mt-1">À partir de 30 €</p>
+                <p className="text-sm text-zinc-300 mt-1">À partir de 20 €</p>
               </div>
             </div>
           </div>
