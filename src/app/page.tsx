@@ -37,10 +37,14 @@ export default function Home() {
   const [submitted, setSubmitted] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  // Date minimale autorisée pour le champ HTML (maintenant, au format YYYY-MM-DDTHH:mm)
-  const now = new Date();
-  now.setMinutes(now.getMinutes() - now.getTimezoneOffset());
-  const minDateTime = now.toISOString().slice(0, 16);
+  // Date minimale autorisée pour le champ HTML (calculée uniquement côté client)
+  const [minDateTime, setMinDateTime] = useState('');
+
+  useEffect(() => {
+    const now = new Date();
+    now.setMinutes(now.getMinutes() - now.getTimezoneOffset());
+    setMinDateTime(now.toISOString().slice(0, 16));
+  }, []);
 
   // Calcul automatique via OSRM dès que les 2 points sont sélectionnés
   useEffect(() => {
@@ -389,7 +393,7 @@ export default function Home() {
                     required
                     type="datetime-local"
                     name="pickup_datetime"
-                    min={minDateTime}
+                    min={minDateTime || undefined}
                     value={formData.pickup_datetime}
                     onChange={handleChange}
                     className="w-full rounded-lg bg-zinc-950/80 border border-zinc-700/70 px-3 py-2 text-sm focus:outline-none focus:border-amber-400 [color-scheme:dark]"
