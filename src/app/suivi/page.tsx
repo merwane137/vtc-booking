@@ -1,0 +1,424 @@
+'use client';
+
+import { useState, useEffect } from 'react';
+import { supabase } from '@/lib/supabase';
+import { Car, Calendar, Users, Briefcase, CheckCircle2, Phone, Route, Clock } from 'lucide-react';
+import Link from 'next/link';
+import AddressInput, { SelectedAddress } from '@/components/AddressInput';
+
+// Grille tarifaire modifiable facilement
+const BASE_FARE = 10; // Prise en charge (€)
+const PRICE_PER_KM = 1.9; // Prix au km (€)
+const MIN_FARE = 25; // Course minimum (€)
+
+export default function Home() {
+  const [formData, setFormData] = useState({
+    client_name: '',
+    client_phone: '',
+    client_email: '',
+    pickup_address: '',
+    dropoff_address: '',
+    pickup_datetime: '',
+    passengers: 1,
+    luggage: 0,
+    notes: '',
+  });
+
+  const [pickupCoords, setPickupCoords] = useState<SelectedAddress | null>(null);
+  const [dropoffCoords, setDropoffCoords] = useState<SelectedAddress | null>(null);
+  const [estimate, setEstimate] = useState<{
+    distanceKm: number;
+    durationMin: number;
+    price: number;
+  } | null>(null);
+  const [estimating, setEstimating] = useState(false);
+
+  const [loading, setLoading] = useState(false);
+  const [submitted, setSubmitted] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  // Calcul automatique via OSRM dès que les 2 points sont sélectionnés
+  useEffect(() => {
+    if (!pickupCoords || !dropoffCoords) {
+      setEstimate(null);
+      return;
+    }
+
+    const fetchRoute = async () => {
+      setEstimating(true);
+      try {
+        const url = `https://router.project-osrm.org/route/v1/driving/${pickupCoords.lon},${pickupCoords.lat};${dropoffCoords.lon},${dropoffCoords.lat}?overview=false`;
+        const res = await fetch(url);
+        const data = await res.json();
+
+        if (data.routes && data.routes.length > 0) {
+          const distanceKm = Number((data.routes[0].distance / 1000).toFixed(1));
+          const durationMin = Math.round(data.routes[0].duration / 60);
+          const rawPrice = BASE_FARE + distanceKm * PRICE_PER_KM;
+          const price = Math.max(MIN_FARE, Math.round(rawPrice));
+          setEstimate({ distanceKm, durationMin, price });
+        }
+      } catch (err) {
+        console.error('Erreur calcul itinéraire:', err);
+      } finally {
+        setEstimating(false);
+      }
+    };
+
+    fetchRoute();
+  }, [pickupCoords, dropoffCoords]);
+
+  const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
+    const { name, value } = e.target;
+    setFormData((prev) => ({
+      ...prev,
+      [name]: name === 'passengers' || name === 'luggage' ? Number(value) : value,
+    }));
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setLoading(true);
+    setError(null);
+
+    try {
+      const { error: insertError } = await supabase.from('reservations').insert([
+        {
+          client_name: formData.client_name,
+          client_phone: formData.client_phone,
+          client_email: formData.client_email || null,
+          pickup_address: formData.pickup_address,
+          dropoff_address: formData.dropoff_address,
+          pickup_datetime: new Date(formData.pickup_datetime).toISOString(),
+          passengers: formData.passengers,
+          luggage: formData.luggage,
+          estimated_price: estimate?.price ?? null,
+          distance_km: estimate?.distanceKm ?? null,
+          duration_min: estimate?.durationMin ?? null,
+          notes: formData.notes || null,
+          status: 'pending',
+        },
+      ]);
+
+      if (insertError) throw insertError;
+
+      // Envoi automatique des emails (client + chauffeur)
+      fetch('/api/send-email', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          type: 'received',
+          to: formData.client_email || null,
+          clientName: formData.client_name,
+          clientPhone: formData.client_phone,
+          pickup: formData.pickup_address,
+          dropoff: formData.dropoff_address,
+          datetime: formData.pickup_datetime,
+          price: estimate?.price ?? null,
+        }),
+      }).catch(() => {});
+
+      setSubmitted(true);
+    } catch (err: unknown) {
+      const message =
+        err && typeof err === 'object' && 'message' in err
+          ? String((err as { message: unknown }).message)
+          : 'Erreur lors de la réservation.';
+      setError(message);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const whatsappMessage = encodeURIComponent(
+    `Bonjour, je viens de faire une demande de réservation VTC :\n` +
+      `- Nom : ${formData.client_name}\n` +
+      `- Départ : ${formData.pickup_address}\n` +
+      `- Arrivée : ${formData.dropoff_address}\n` +
+      `- Date/Heure : ${formData.pickup_datetime.replace('T', ' ')}\n` +
+      (estimate ? `- Estimation : ${estimate.distanceKm} km (~${estimate.durationMin} min) • ${estimate.price} €\n` : '') +
+      `- Passagers : ${formData.passengers} | Bagages : ${formData.luggage}`
+  );
+
+  return (
+    <main className="relative min-h-screen bg-zinc-950 text-zinc-100 overflow-hidden">
+      {/* Vidéo en arrière-plan */}
+      <div className="fixed inset-0 z-0 pointer-events-none">
+        <video
+          autoPlay
+          loop
+          muted
+          playsInline
+          poster="/corolla-vtc.jpg"
+          className="w-full h-full object-cover opacity-50"
+        >
+          <source src="/corolla-bg.mp4" type="video/mp4" />
+        </video>
+        {/* Voile sombre dégradé pour garder le texte lisible */}
+        <div className="absolute inset-0 bg-gradient-to-b from-zinc-950/70 via-zinc-950/55 to-zinc-950/90" />
+      </div>
+
+      {/* Contenu au-dessus de la vidéo */}
+      <div className="relative z-10">
+        <header className="border-b border-zinc-800/70 bg-zinc-950/60 backdrop-blur-md sticky top-0 z-20">
+          <div className="max-w-5xl mx-auto px-4 py-4 flex items-center justify-between">
+            <div className="flex items-center gap-2 font-semibold text-lg tracking-wide">
+              <Car className="w-6 h-6 text-amber-400" />
+              <span>
+                VTC <span className="text-amber-400">Privé</span>
+              </span>
+            </div>
+            <div className="flex items-center gap-4">
+              <Link href="/suivi" className="text-xs text-zinc-300 hover:text-amber-400">
+                Mes courses
+              </Link>
+              <Link href="/admin" className="text-xs text-zinc-400 hover:text-zinc-200">
+                Espace chauffeur
+              </Link>
+              <a
+                href="#reserver"
+                className="bg-amber-400 hover:bg-amber-300 text-zinc-950 font-medium px-4 py-2 rounded-lg text-sm transition"
+              >
+                Réserver
+              </a>
+            </div>
+          </div>
+        </header>
+
+        <section className="max-w-5xl mx-auto px-4 py-12 grid md:grid-cols-2 gap-10 items-start">
+          <div className="space-y-6">
+            <span className="inline-block text-xs font-semibold uppercase tracking-widest text-amber-400 bg-amber-400/10 border border-amber-400/20 px-3 py-1 rounded-full">
+              Chauffeur privé sur réservation
+            </span>
+            <h1 className="text-4xl sm:text-5xl font-bold leading-tight">
+              Vos trajets sur mesure, en toute sérénité.
+            </h1>
+            <p className="text-zinc-300 text-lg">
+              Transferts gare &amp; aéroport, déplacements professionnels ou longue distance.
+            </p>
+
+            <div className="grid grid-cols-2 gap-4">
+              <div className="p-4 rounded-xl bg-zinc-900/70 backdrop-blur-md border border-zinc-700/60">
+                <p className="font-semibold text-amber-400">Aéroport Marseille</p>
+                <p className="text-sm text-zinc-300 mt-1">À partir de 60 €</p>
+              </div>
+              <div className="p-4 rounded-xl bg-zinc-900/70 backdrop-blur-md border border-zinc-700/60">
+                <p className="font-semibold text-amber-400">Gare Saint-Charles</p>
+                <p className="text-sm text-zinc-300 mt-1">À partir de 30 €</p>
+              </div>
+            </div>
+          </div>
+
+          <div
+            id="reserver"
+            className="bg-zinc-900/75 backdrop-blur-md border border-zinc-700/60 rounded-2xl p-6 shadow-2xl"
+          >
+            {submitted ? (
+              <div className="text-center py-8 space-y-4">
+                <CheckCircle2 className="w-14 h-14 text-emerald-400 mx-auto" />
+                <h2 className="text-2xl font-bold">Demande envoyée !</h2>
+                <p className="text-zinc-300 text-sm">
+                  Merci <strong>{formData.client_name}</strong>. Votre demande est enregistrée.
+                </p>
+                <div className="flex flex-col gap-3 pt-4">
+                  <a
+                    href={`https://wa.me/33600000000?text=${whatsappMessage}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center justify-center gap-2 bg-emerald-500 hover:bg-emerald-400 text-zinc-950 font-semibold py-2.5 px-4 rounded-lg transition"
+                  >
+                    <Phone className="w-4 h-4" />
+                    Envoyer sur WhatsApp
+                  </a>
+                  <button
+                    onClick={() => {
+                      setSubmitted(false);
+                      setEstimate(null);
+                      setPickupCoords(null);
+                      setDropoffCoords(null);
+                      setFormData({
+                        client_name: '',
+                        client_phone: '',
+                        client_email: '',
+                        pickup_address: '',
+                        dropoff_address: '',
+                        pickup_datetime: '',
+                        passengers: 1,
+                        luggage: 0,
+                        notes: '',
+                      });
+                    }}
+                    className="text-sm text-zinc-300 hover:text-white underline cursor-pointer"
+                  >
+                    Faire une autre réservation
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <form onSubmit={handleSubmit} className="space-y-4">
+                <h2 className="text-xl font-semibold mb-2">Demander une course</h2>
+                {error && (
+                  <div className="p-3 rounded-lg bg-red-500/10 border border-red-500/30 text-red-400 text-sm">
+                    {error}
+                  </div>
+                )}
+
+                <div className="grid sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-xs text-zinc-300 mb-1">Nom complet *</label>
+                    <input
+                      required
+                      type="text"
+                      name="client_name"
+                      value={formData.client_name}
+                      onChange={handleChange}
+                      placeholder="Jean Dupont"
+                      className="w-full rounded-lg bg-zinc-950/80 border border-zinc-700/70 px-3 py-2 text-sm focus:outline-none focus:border-amber-400"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs text-zinc-300 mb-1">Téléphone *</label>
+                    <input
+                      required
+                      type="tel"
+                      name="client_phone"
+                      value={formData.client_phone}
+                      onChange={handleChange}
+                      placeholder="06 12 34 56 78"
+                      className="w-full rounded-lg bg-zinc-950/80 border border-zinc-700/70 px-3 py-2 text-sm focus:outline-none focus:border-amber-400"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-xs text-zinc-300 mb-1">Email (optionnel)</label>
+                  <input
+                    type="email"
+                    name="client_email"
+                    value={formData.client_email}
+                    onChange={handleChange}
+                    placeholder="jean@email.com"
+                    className="w-full rounded-lg bg-zinc-950/80 border border-zinc-700/70 px-3 py-2 text-sm focus:outline-none focus:border-amber-400"
+                  />
+                </div>
+
+                <AddressInput
+                  label="Adresse de départ *"
+                  placeholder="Ex: 10 rue de la République, Marseille"
+                  value={formData.pickup_address}
+                  onChange={(val) => {
+                    setFormData((prev) => ({ ...prev, pickup_address: val }));
+                    setPickupCoords(null);
+                  }}
+                  onSelect={(addr) => {
+                    setFormData((prev) => ({ ...prev, pickup_address: addr.label }));
+                    setPickupCoords(addr);
+                  }}
+                  iconColor="text-amber-400"
+                />
+
+                <AddressInput
+                  label="Adresse d'arrivée *"
+                  placeholder="Ex: Aéroport Marseille Provence"
+                  value={formData.dropoff_address}
+                  onChange={(val) => {
+                    setFormData((prev) => ({ ...prev, dropoff_address: val }));
+                    setDropoffCoords(null);
+                  }}
+                  onSelect={(addr) => {
+                    setFormData((prev) => ({ ...prev, dropoff_address: addr.label }));
+                    setDropoffCoords(addr);
+                  }}
+                  iconColor="text-emerald-400"
+                />
+
+                {estimating && (
+                  <p className="text-xs text-zinc-300 animate-pulse">Calcul de la distance et du tarif...</p>
+                )}
+
+                {estimate && (
+                  <div className="p-3.5 rounded-xl bg-amber-400/10 border border-amber-400/30 flex items-center justify-between">
+                    <div className="space-y-0.5">
+                      <p className="text-xs text-amber-300 font-medium flex items-center gap-1.5">
+                        <Route className="w-3.5 h-3.5" /> {estimate.distanceKm} km
+                        <span className="text-zinc-500">•</span>
+                        <Clock className="w-3.5 h-3.5" /> ~{estimate.durationMin} min
+                      </p>
+                      <p className="text-[11px] text-zinc-300">Tarif estimé (hors majoration nuit/férié)</p>
+                    </div>
+                    <p className="text-xl font-bold text-amber-400">{estimate.price} €</p>
+                  </div>
+                )}
+
+                <div>
+                  <label className="flex items-center gap-1 text-xs text-zinc-300 mb-1">
+                    <Calendar className="w-3.5 h-3.5 text-amber-400" /> Date et heure *
+                  </label>
+                  <input
+                    required
+                    type="datetime-local"
+                    name="pickup_datetime"
+                    value={formData.pickup_datetime}
+                    onChange={handleChange}
+                    className="w-full rounded-lg bg-zinc-950/80 border border-zinc-700/70 px-3 py-2 text-sm focus:outline-none focus:border-amber-400 [color-scheme:dark]"
+                  />
+                </div>
+
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="flex items-center gap-1 text-xs text-zinc-300 mb-1">
+                      <Users className="w-3.5 h-3.5" /> Passagers
+                    </label>
+                    <input
+                      type="number"
+                      name="passengers"
+                      min={1}
+                      max={4}
+                      value={formData.passengers}
+                      onChange={handleChange}
+                      className="w-full rounded-lg bg-zinc-950/80 border border-zinc-700/70 px-3 py-2 text-sm focus:outline-none focus:border-amber-400"
+                    />
+                  </div>
+                  <div>
+                    <label className="flex items-center gap-1 text-xs text-zinc-300 mb-1">
+                      <Briefcase className="w-3.5 h-3.5" /> Bagages
+                    </label>
+                    <input
+                      type="number"
+                      name="luggage"
+                      min={0}
+                      max={6}
+                      value={formData.luggage}
+                      onChange={handleChange}
+                      className="w-full rounded-lg bg-zinc-950/80 border border-zinc-700/70 px-3 py-2 text-sm focus:outline-none focus:border-amber-400"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-xs text-zinc-300 mb-1">Précisions (n° de vol, siège bébé...)</label>
+                  <textarea
+                    name="notes"
+                    rows={2}
+                    value={formData.notes}
+                    onChange={handleChange}
+                    placeholder="Informations utiles pour le chauffeur"
+                    className="w-full rounded-lg bg-zinc-950/80 border border-zinc-700/70 px-3 py-2 text-sm focus:outline-none focus:border-amber-400 resize-none"
+                  />
+                </div>
+
+                <button
+                  type="submit"
+                  disabled={loading}
+                  className="w-full bg-amber-400 hover:bg-amber-300 disabled:opacity-50 text-zinc-950 font-semibold py-3 rounded-lg transition cursor-pointer"
+                >
+                  {loading ? 'Envoi en cours...' : 'Envoyer la demande'}
+                </button>
+              </form>
+            )}
+          </div>
+        </section>
+      </div>
+    </main>
+  );
+}

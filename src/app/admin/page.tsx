@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { supabase } from '@/lib/supabase';
-import { Check, X, LogOut, Car, Clock, CheckCircle2, MapPin, Navigation } from 'lucide-react';
+import { Check, X, LogOut, Car, Clock, CheckCircle2, MapPin, Navigation, Trash2 } from 'lucide-react';
 import Link from 'next/link';
 
 type Reservation = {
@@ -85,6 +85,16 @@ export default function AdminPage() {
         }).catch(() => {});
       }
       loadReservations();
+    }
+  };
+
+  const deleteReservation = async (id: string) => {
+    const ok = window.confirm('Supprimer définitivement cette réservation ?');
+    if (!ok) return;
+
+    const { error } = await supabase.from('reservations').delete().eq('id', id);
+    if (!error) {
+      setReservations((prev) => prev.filter((r) => r.id !== id));
     }
   };
 
@@ -272,6 +282,13 @@ export default function AdminPage() {
                       >
                         <Navigation className="w-4 h-4 text-amber-400" /> Ouvrir GPS
                       </a>
+                      <button
+                        onClick={() => deleteReservation(r.id)}
+                        className="inline-flex items-center gap-1.5 bg-zinc-800 hover:bg-red-500/20 text-zinc-400 hover:text-red-400 font-medium px-3 py-2 rounded-lg text-sm transition cursor-pointer ml-auto"
+                        title="Supprimer la réservation"
+                      >
+                        <Trash2 className="w-4 h-4" /> Supprimer
+                      </button>
                     </div>
                   </div>
 
