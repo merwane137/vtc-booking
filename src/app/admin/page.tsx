@@ -9,6 +9,7 @@ type Reservation = {
   id: string;
   client_name: string;
   client_phone: string;
+  client_email: string | null;
   pickup_address: string;
   dropoff_address: string;
   pickup_datetime: string;
@@ -65,9 +66,26 @@ export default function AdminPage() {
     setReservations([]);
   };
 
-  const updateStatus = async (id: string, status: Reservation['status']) => {
-    const { error } = await supabase.from('reservations').update({ status }).eq('id', id);
-    if (!error) loadReservations();
+  const updateStatus = async (r: Reservation, status: Reservation['status']) => {
+    const { error } = await supabase.from('reservations').update({ status }).eq('id', r.id);
+    if (!error) {
+      if ((status === 'confirmed' || status === 'cancelled') && r.client_email) {
+        fetch('/api/send-email', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            type: status,
+            to: r.client_email,
+            clientName: r.client_name,
+            pickup: r.pickup_address,
+            dropoff: r.dropoff_address,
+            datetime: r.pickup_datetime,
+            price: r.estimated_price,
+          }),
+        }).catch(() => {});
+      }
+      loadReservations();
+    }
   };
 
   if (loading) {
@@ -225,13 +243,13 @@ export default function AdminPage() {
                       {r.status === 'pending' && (
                         <>
                           <button
-                            onClick={() => updateStatus(r.id, 'confirmed')}
+                            onClick={() => updateStatus(r, 'confirmed')}
                             className="inline-flex items-center gap-1 bg-emerald-500 hover:bg-emerald-400 text-zinc-950 font-medium px-3 py-2 rounded-lg text-sm cursor-pointer"
                           >
                             <Check className="w-4 h-4" /> Accepter
                           </button>
                           <button
-                            onClick={() => updateStatus(r.id, 'cancelled')}
+                            onClick={() => updateStatus(r, 'cancelled')}
                             className="inline-flex items-center gap-1 bg-red-500/20 hover:bg-red-500/30 text-red-400 font-medium px-3 py-2 rounded-lg text-sm cursor-pointer"
                           >
                             <X className="w-4 h-4" /> Refuser
@@ -240,7 +258,7 @@ export default function AdminPage() {
                       )}
                       {r.status === 'confirmed' && (
                         <button
-                          onClick={() => updateStatus(r.id, 'completed')}
+                          onClick={() => updateStatus(r, 'completed')}
                           className="inline-flex items-center gap-1 bg-blue-500/20 hover:bg-blue-500/30 text-blue-400 font-medium px-3 py-2 rounded-lg text-sm cursor-pointer"
                         >
                           <CheckCircle2 className="w-4 h-4" /> Terminer

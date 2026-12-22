@@ -101,6 +101,24 @@ export default function Home() {
       ]);
 
       if (insertError) throw insertError;
+
+      if (formData.client_email) {
+        fetch('/api/send-email', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            type: 'received',
+            to: formData.client_email,
+            clientName: formData.client_name,
+            pickup: formData.pickup_address,
+            dropoff: formData.dropoff_address,
+            datetime: formData.pickup_datetime,
+            price: estimate?.price ?? null,
+          }),
+        }).catch(() => {});
+      }
+
+      
       setSubmitted(true);
     } catch (err: unknown) {
       const message =
@@ -174,8 +192,7 @@ export default function Home() {
               Vos trajets sur mesure, en toute sérénité.
             </h1>
             <p className="text-zinc-300 text-lg">
-              Transferts gare &amp; aéroport, déplacements professionnels ou longue distance à bord d&apos;une{' '}
-              <strong className="text-white">Toyota Corolla Touring Sports Hybride (2024)</strong>.
+              Transferts gare &amp; aéroport, déplacements professionnels ou longue distance.
             </p>
 
             <div className="grid grid-cols-2 gap-4">
