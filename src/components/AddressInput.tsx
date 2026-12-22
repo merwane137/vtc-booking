@@ -20,7 +20,7 @@ type AddressInputProps = {
 
 type PhotonFeature = {
   geometry: {
-    coordinates: [number, number]; // [lon, lat]
+    coordinates: [number, number];
   };
   properties: {
     name?: string;
@@ -28,8 +28,15 @@ type PhotonFeature = {
     street?: string;
     postcode?: string;
     city?: string;
-    state?: string;
-    country?: string;
+  };
+};
+
+type BanFeature = {
+  geometry: {
+    coordinates: [number, number];
+  };
+  properties: {
+    label: string;
   };
 };
 
@@ -56,7 +63,6 @@ export default function AddressInput({
   const [loading, setLoading] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
 
-  // Ferme la liste si on clique à l'extérieur
   useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {
       if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
@@ -67,49 +73,79 @@ export default function AddressInput({
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
 
-  // Recherche via Photon (OpenStreetMap) avec un petit délai (debounce 250ms)
   useEffect(() => {
     const q = value.trim();
     if (q.length < 3) {
       setSuggestions([]);
+      setLoading(false);
       return;
     }
 
+    const controller = new AbortController();
     const timer = setTimeout(async () => {
       setLoading(true);
       try {
-        // Priorise les résultats autour de Marseille (lat/lon)
-        const url = `https://photon.komoot.io/api/?q=${encodeURIComponent(
-          q
-        )}&lang=fr&limit=6&lat=43.2965&lon=5.3698`;
-        const res = await fetch(url);
-        const data = await res.json();
+        // Appel en parallèle : API Adresse (rues/numéros) + Photon (aéroports/gares/POI)
+        const [banRes, photonRes] = await Promise.allSettled([
+          fetch(
+            `https://api-adresse.data.gouv.fr/search/?q=${encodeURIComponent(
+              q
+            )}&limit=4&lat=43.2965&lon=5.3698`,
+            { signal: controller.signal }
+          ).then((r) => r.json()),
+          fetch(
+            `https://photon.komoot.io/api/?q=${encodeURIComponent(q)}&limit=4`,
+            { signal: controller.signal }
+          ).then((r) => r.json()),
+        ]);
 
-        const features: PhotonFeature[] = data.features || [];
-        const formatted: SelectedAddress[] = [];
+        const combined: SelectedAddress[] = [];
         const seen = new Set<string>();
 
-        for (const f of features) {
-          const formattedLabel = formatPhotonLabel(f.properties);
-          if (!formattedLabel || seen.has(formattedLabel)) continue;
-          seen.add(formattedLabel);
-          formatted.push({
-            label: formattedLabel,
-            lon: f.geometry.coordinates[0],
-            lat: f.geometry.coordinates[1],
-          });
+        const addUnique = (item: SelectedAddress) => {
+          const key = item.label.toLowerCase();
+          if (!item.label || seen.has(key)) return;
+          seen.add(key);
+          combined.push(item);
+        };
+
+        // 1. Résultats Photon (prioritaires si l'utilisateur tape un lieu comme "Aéroport")
+        if (photonRes.status === 'fulfilled' && photonRes.value?.features) {
+          for (const f of photonRes.value.features as PhotonFeature[]) {
+            addUnique({
+              label: formatPhotonLabel(f.properties),
+              lon: f.geometry.coordinates[0],
+              lat: f.geometry.coordinates[1],
+            });
+          }
         }
 
-        setSuggestions(formatted);
+        // 2. Résultats API Adresse (rues et numéros exacts en France)
+        if (banRes.status === 'fulfilled' && banRes.value?.features) {
+          for (const f of banRes.value.features as BanFeature[]) {
+            addUnique({
+              label: f.properties.label,
+              lon: f.geometry.coordinates[0],
+              lat: f.geometry.coordinates[1],
+            });
+          }
+        }
+
+        setSuggestions(combined.slice(0, 7));
       } catch (err) {
-        console.error('Erreur recherche adresse:', err);
-        setSuggestions([]);
+        if ((err as Error).name !== 'AbortError') {
+          console.error('Erreur recherche adresse:', err);
+          setSuggestions([]);
+        }
       } finally {
         setLoading(false);
       }
     }, 250);
 
-    return () => clearTimeout(timer);
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
   }, [value]);
 
   return (
