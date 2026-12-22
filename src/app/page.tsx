@@ -1,9 +1,15 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { supabase } from '@/lib/supabase';
-import { Car, Calendar, MapPin, Users, Briefcase, CheckCircle2, Phone } from 'lucide-react';
+import { Car, Calendar, Users, Briefcase, CheckCircle2, Phone, Route, Clock } from 'lucide-react';
 import Link from 'next/link';
+import AddressInput, { SelectedAddress } from '@/components/AddressInput';
+
+// Grille tarifaire modifiable facilement
+const BASE_FARE = 10; // Prise en charge (€)
+const PRICE_PER_KM = 1.9; // Prix au km (€)
+const MIN_FARE = 25; // Course minimum (€)
 
 export default function Home() {
   const [formData, setFormData] = useState({
@@ -18,9 +24,49 @@ export default function Home() {
     notes: '',
   });
 
+  const [pickupCoords, setPickupCoords] = useState<SelectedAddress | null>(null);
+  const [dropoffCoords, setDropoffCoords] = useState<SelectedAddress | null>(null);
+  const [estimate, setEstimate] = useState<{
+    distanceKm: number;
+    durationMin: number;
+    price: number;
+  } | null>(null);
+  const [estimating, setEstimating] = useState(false);
+
   const [loading, setLoading] = useState(false);
   const [submitted, setSubmitted] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  // Calcul automatique via OSRM dès que les 2 points sont sélectionnés
+  useEffect(() => {
+    if (!pickupCoords || !dropoffCoords) {
+      setEstimate(null);
+      return;
+    }
+
+    const fetchRoute = async () => {
+      setEstimating(true);
+      try {
+        const url = `https://router.project-osrm.org/route/v1/driving/${pickupCoords.lon},${pickupCoords.lat};${dropoffCoords.lon},${dropoffCoords.lat}?overview=false`;
+        const res = await fetch(url);
+        const data = await res.json();
+
+        if (data.routes && data.routes.length > 0) {
+          const distanceKm = Number((data.routes[0].distance / 1000).toFixed(1));
+          const durationMin = Math.round(data.routes[0].duration / 60);
+          const rawPrice = BASE_FARE + distanceKm * PRICE_PER_KM;
+          const price = Math.max(MIN_FARE, Math.round(rawPrice));
+          setEstimate({ distanceKm, durationMin, price });
+        }
+      } catch (err) {
+        console.error('Erreur calcul itinéraire:', err);
+      } finally {
+        setEstimating(false);
+      }
+    };
+
+    fetchRoute();
+  }, [pickupCoords, dropoffCoords]);
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
     const { name, value } = e.target;
@@ -46,6 +92,9 @@ export default function Home() {
           pickup_datetime: new Date(formData.pickup_datetime).toISOString(),
           passengers: formData.passengers,
           luggage: formData.luggage,
+          estimated_price: estimate?.price ?? null,
+          distance_km: estimate?.distanceKm ?? null,
+          duration_min: estimate?.durationMin ?? null,
           notes: formData.notes || null,
           status: 'pending',
         },
@@ -54,7 +103,10 @@ export default function Home() {
       if (insertError) throw insertError;
       setSubmitted(true);
     } catch (err: unknown) {
-      const message = err instanceof Error ? err.message : 'Erreur lors de la réservation.';
+      const message =
+        err && typeof err === 'object' && 'message' in err
+          ? String((err as { message: unknown }).message)
+          : 'Erreur lors de la réservation.';
       setError(message);
     } finally {
       setLoading(false);
@@ -67,6 +119,7 @@ export default function Home() {
       `- Départ : ${formData.pickup_address}\n` +
       `- Arrivée : ${formData.dropoff_address}\n` +
       `- Date/Heure : ${formData.pickup_datetime.replace('T', ' ')}\n` +
+      (estimate ? `- Estimation : ${estimate.distanceKm} km (~${estimate.durationMin} min) • ${estimate.price} €\n` : '') +
       `- Passagers : ${formData.passengers} | Bagages : ${formData.luggage}`
   );
 
@@ -76,7 +129,9 @@ export default function Home() {
         <div className="max-w-5xl mx-auto px-4 py-4 flex items-center justify-between">
           <div className="flex items-center gap-2 font-semibold text-lg tracking-wide">
             <Car className="w-6 h-6 text-amber-400" />
-            <span>VTC <span className="text-amber-400">Privé</span></span>
+            <span>
+              VTC <span className="text-amber-400">Privé</span>
+            </span>
           </div>
           <div className="flex items-center gap-4">
             <Link href="/admin" className="text-xs text-zinc-400 hover:text-zinc-200">
@@ -92,7 +147,7 @@ export default function Home() {
         </div>
       </header>
 
-      <section className="max-w-5xl mx-auto px-4 py-14 grid md:grid-cols-2 gap-10 items-start">
+      <section className="max-w-5xl mx-auto px-4 py-12 grid md:grid-cols-2 gap-10 items-start">
         <div className="space-y-6">
           <span className="inline-block text-xs font-semibold uppercase tracking-widest text-amber-400 bg-amber-400/10 border border-amber-400/20 px-3 py-1 rounded-full">
             Chauffeur privé sur réservation
@@ -101,10 +156,23 @@ export default function Home() {
             Vos trajets sur mesure, en toute sérénité.
           </h1>
           <p className="text-zinc-400 text-lg">
-            Transferts gare & aéroport, déplacements professionnels ou longue distance. Réservez votre chauffeur en moins d&apos;une minute.
+            Transferts gare &amp; aéroport, déplacements professionnels ou longue distance à bord d&apos;une{' '}
+            <strong className="text-zinc-200">Toyota Corolla Touring Sports Hybride (2024)</strong>.
           </p>
 
-          <div className="grid grid-cols-2 gap-4 pt-2">
+          <div className="overflow-hidden rounded-2xl border border-zinc-800 bg-zinc-900">
+            <img
+              src="/corolla-vtc.jpg"
+              alt="Toyota Corolla Touring Sports 2024 noire"
+              className="w-full h-56 object-cover"
+            />
+            <div className="px-4 py-3 flex items-center justify-between text-xs text-zinc-400">
+              <span>Confort Hybride • Grand coffre</span>
+              <span className="text-amber-400 font-medium">Jusqu&apos;à 4 passagers</span>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 gap-4">
             <div className="p-4 rounded-xl bg-zinc-900 border border-zinc-800">
               <p className="font-semibold text-amber-400">Aéroport Marseille</p>
               <p className="text-sm text-zinc-400 mt-1">À partir de 60 €</p>
@@ -137,6 +205,9 @@ export default function Home() {
                 <button
                   onClick={() => {
                     setSubmitted(false);
+                    setEstimate(null);
+                    setPickupCoords(null);
+                    setDropoffCoords(null);
                     setFormData({
                       client_name: '',
                       client_phone: '',
@@ -149,7 +220,7 @@ export default function Home() {
                       notes: '',
                     });
                   }}
-                  className="text-sm text-zinc-400 hover:text-zinc-200 underline"
+                  className="text-sm text-zinc-400 hover:text-zinc-200 underline cursor-pointer"
                 >
                   Faire une autre réservation
                 </button>
@@ -167,38 +238,102 @@ export default function Home() {
               <div className="grid sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs text-zinc-400 mb-1">Nom complet *</label>
-                  <input required type="text" name="client_name" value={formData.client_name} onChange={handleChange} placeholder="Jean Dupont" className="w-full rounded-lg bg-zinc-950 border border-zinc-800 px-3 py-2 text-sm focus:outline-none focus:border-amber-400" />
+                  <input
+                    required
+                    type="text"
+                    name="client_name"
+                    value={formData.client_name}
+                    onChange={handleChange}
+                    placeholder="Jean Dupont"
+                    className="w-full rounded-lg bg-zinc-950 border border-zinc-800 px-3 py-2 text-sm focus:outline-none focus:border-amber-400"
+                  />
                 </div>
                 <div>
                   <label className="block text-xs text-zinc-400 mb-1">Téléphone *</label>
-                  <input required type="tel" name="client_phone" value={formData.client_phone} onChange={handleChange} placeholder="06 12 34 56 78" className="w-full rounded-lg bg-zinc-950 border border-zinc-800 px-3 py-2 text-sm focus:outline-none focus:border-amber-400" />
+                  <input
+                    required
+                    type="tel"
+                    name="client_phone"
+                    value={formData.client_phone}
+                    onChange={handleChange}
+                    placeholder="06 12 34 56 78"
+                    className="w-full rounded-lg bg-zinc-950 border border-zinc-800 px-3 py-2 text-sm focus:outline-none focus:border-amber-400"
+                  />
                 </div>
               </div>
 
               <div>
                 <label className="block text-xs text-zinc-400 mb-1">Email (optionnel)</label>
-                <input type="email" name="client_email" value={formData.client_email} onChange={handleChange} placeholder="jean@email.com" className="w-full rounded-lg bg-zinc-950 border border-zinc-800 px-3 py-2 text-sm focus:outline-none focus:border-amber-400" />
+                <input
+                  type="email"
+                  name="client_email"
+                  value={formData.client_email}
+                  onChange={handleChange}
+                  placeholder="jean@email.com"
+                  className="w-full rounded-lg bg-zinc-950 border border-zinc-800 px-3 py-2 text-sm focus:outline-none focus:border-amber-400"
+                />
               </div>
 
-              <div>
-                <label className="flex items-center gap-1 text-xs text-zinc-400 mb-1">
-                  <MapPin className="w-3.5 h-3.5 text-amber-400" /> Adresse de départ *
-                </label>
-                <input required type="text" name="pickup_address" value={formData.pickup_address} onChange={handleChange} placeholder="Ex: 10 rue de la République, Marseille" className="w-full rounded-lg bg-zinc-950 border border-zinc-800 px-3 py-2 text-sm focus:outline-none focus:border-amber-400" />
-              </div>
+              <AddressInput
+                label="Adresse de départ *"
+                placeholder="Ex: 10 rue de la République, Marseille"
+                value={formData.pickup_address}
+                onChange={(val) => {
+                  setFormData((prev) => ({ ...prev, pickup_address: val }));
+                  setPickupCoords(null);
+                }}
+                onSelect={(addr) => {
+                  setFormData((prev) => ({ ...prev, pickup_address: addr.label }));
+                  setPickupCoords(addr);
+                }}
+                iconColor="text-amber-400"
+              />
 
-              <div>
-                <label className="flex items-center gap-1 text-xs text-zinc-400 mb-1">
-                  <MapPin className="w-3.5 h-3.5 text-emerald-400" /> Adresse d&apos;arrivée *
-                </label>
-                <input required type="text" name="dropoff_address" value={formData.dropoff_address} onChange={handleChange} placeholder="Ex: Aéroport Marseille Provence" className="w-full rounded-lg bg-zinc-950 border border-zinc-800 px-3 py-2 text-sm focus:outline-none focus:border-amber-400" />
-              </div>
+              <AddressInput
+                label="Adresse d'arrivée *"
+                placeholder="Ex: Aéroport Marseille Provence"
+                value={formData.dropoff_address}
+                onChange={(val) => {
+                  setFormData((prev) => ({ ...prev, dropoff_address: val }));
+                  setDropoffCoords(null);
+                }}
+                onSelect={(addr) => {
+                  setFormData((prev) => ({ ...prev, dropoff_address: addr.label }));
+                  setDropoffCoords(addr);
+                }}
+                iconColor="text-emerald-400"
+              />
+
+              {estimating && (
+                <p className="text-xs text-zinc-400 animate-pulse">Calcul de la distance et du tarif...</p>
+              )}
+
+              {estimate && (
+                <div className="p-3.5 rounded-xl bg-amber-400/10 border border-amber-400/30 flex items-center justify-between">
+                  <div className="space-y-0.5">
+                    <p className="text-xs text-amber-300 font-medium flex items-center gap-1.5">
+                      <Route className="w-3.5 h-3.5" /> {estimate.distanceKm} km
+                      <span className="text-zinc-500">•</span>
+                      <Clock className="w-3.5 h-3.5" /> ~{estimate.durationMin} min
+                    </p>
+                    <p className="text-[11px] text-zinc-400">Tarif estimé (hors majoration nuit/férié)</p>
+                  </div>
+                  <p className="text-xl font-bold text-amber-400">{estimate.price} €</p>
+                </div>
+              )}
 
               <div>
                 <label className="flex items-center gap-1 text-xs text-zinc-400 mb-1">
                   <Calendar className="w-3.5 h-3.5 text-amber-400" /> Date et heure *
                 </label>
-                <input required type="datetime-local" name="pickup_datetime" value={formData.pickup_datetime} onChange={handleChange} className="w-full rounded-lg bg-zinc-950 border border-zinc-800 px-3 py-2 text-sm focus:outline-none focus:border-amber-400 [color-scheme:dark]" />
+                <input
+                  required
+                  type="datetime-local"
+                  name="pickup_datetime"
+                  value={formData.pickup_datetime}
+                  onChange={handleChange}
+                  className="w-full rounded-lg bg-zinc-950 border border-zinc-800 px-3 py-2 text-sm focus:outline-none focus:border-amber-400 [color-scheme:dark]"
+                />
               </div>
 
               <div className="grid grid-cols-2 gap-3">
@@ -206,22 +341,49 @@ export default function Home() {
                   <label className="flex items-center gap-1 text-xs text-zinc-400 mb-1">
                     <Users className="w-3.5 h-3.5" /> Passagers
                   </label>
-                  <input type="number" name="passengers" min={1} max={7} value={formData.passengers} onChange={handleChange} className="w-full rounded-lg bg-zinc-950 border border-zinc-800 px-3 py-2 text-sm focus:outline-none focus:border-amber-400" />
+                  <input
+                    type="number"
+                    name="passengers"
+                    min={1}
+                    max={4}
+                    value={formData.passengers}
+                    onChange={handleChange}
+                    className="w-full rounded-lg bg-zinc-950 border border-zinc-800 px-3 py-2 text-sm focus:outline-none focus:border-amber-400"
+                  />
                 </div>
                 <div>
                   <label className="flex items-center gap-1 text-xs text-zinc-400 mb-1">
                     <Briefcase className="w-3.5 h-3.5" /> Bagages
                   </label>
-                  <input type="number" name="luggage" min={0} max={10} value={formData.luggage} onChange={handleChange} className="w-full rounded-lg bg-zinc-950 border border-zinc-800 px-3 py-2 text-sm focus:outline-none focus:border-amber-400" />
+                  <input
+                    type="number"
+                    name="luggage"
+                    min={0}
+                    max={6}
+                    value={formData.luggage}
+                    onChange={handleChange}
+                    className="w-full rounded-lg bg-zinc-950 border border-zinc-800 px-3 py-2 text-sm focus:outline-none focus:border-amber-400"
+                  />
                 </div>
               </div>
 
               <div>
                 <label className="block text-xs text-zinc-400 mb-1">Précisions (n° de vol, siège bébé...)</label>
-                <textarea name="notes" rows={2} value={formData.notes} onChange={handleChange} placeholder="Informations utiles pour le chauffeur" className="w-full rounded-lg bg-zinc-950 border border-zinc-800 px-3 py-2 text-sm focus:outline-none focus:border-amber-400 resize-none" />
+                <textarea
+                  name="notes"
+                  rows={2}
+                  value={formData.notes}
+                  onChange={handleChange}
+                  placeholder="Informations utiles pour le chauffeur"
+                  className="w-full rounded-lg bg-zinc-950 border border-zinc-800 px-3 py-2 text-sm focus:outline-none focus:border-amber-400 resize-none"
+                />
               </div>
 
-              <button type="submit" disabled={loading} className="w-full bg-amber-400 hover:bg-amber-300 disabled:opacity-50 text-zinc-950 font-semibold py-3 rounded-lg transition cursor-pointer">
+              <button
+                type="submit"
+                disabled={loading}
+                className="w-full bg-amber-400 hover:bg-amber-300 disabled:opacity-50 text-zinc-950 font-semibold py-3 rounded-lg transition cursor-pointer"
+              >
                 {loading ? 'Envoi en cours...' : 'Envoyer la demande'}
               </button>
             </form>
