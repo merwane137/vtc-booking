@@ -220,7 +220,7 @@ export default function Home() {
       </div>
 
       {/* Contenu au-dessus de la vidéo */}
-      <div className="relative z-10">
+      <div className="relative z-10 min-h-screen flex flex-col">
         <header className="border-b border-zinc-800/70 bg-zinc-950/60 backdrop-blur-md sticky top-0 z-20">
           <div className="max-w-5xl mx-auto px-4 py-4 flex items-center justify-between">
             <div className="flex items-center gap-2 font-semibold text-lg tracking-wide">
@@ -246,7 +246,7 @@ export default function Home() {
           </div>
         </header>
 
-        <section className="max-w-5xl mx-auto px-4 py-12 grid md:grid-cols-2 gap-10 items-start">
+        <section className="flex-1 max-w-5xl w-full mx-auto px-4 py-12 grid md:grid-cols-2 gap-10 items-start">
           <div className="space-y-6">
             <span className="inline-block text-xs font-semibold uppercase tracking-widest text-amber-400 bg-amber-400/10 border border-amber-400/20 px-3 py-1 rounded-full">
               Chauffeur privé sur réservation
@@ -541,6 +541,16 @@ export default function Home() {
             )}
           </div>
         </section>
+
+        <footer className="border-t border-zinc-800/70 bg-zinc-950/60 backdrop-blur-md py-6 mt-12">
+          <div className="max-w-5xl mx-auto px-4 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-zinc-400">
+            <p>© 2026 VTC Privé Marseille. Tous droits réservés.</p>
+            <p>
+              Site conçu et développé par{' '}
+              <span className="text-amber-400 font-medium">Merwane Chouiter</span>
+            </p>
+          </div>
+        </footer>
       </div>
     </main>
   );
