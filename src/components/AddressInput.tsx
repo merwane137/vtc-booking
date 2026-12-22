@@ -18,6 +18,46 @@ type AddressInputProps = {
   iconColor?: string;
 };
 
+// Lieux fréquents VTC Marseille (affichage instantané et exact)
+const POPULAR_PLACES: (SelectedAddress & { keywords: string[] })[] = [
+  {
+    label: 'Aéroport Marseille Provence (MRS), 13700 Marignane',
+    lat: 43.4393,
+    lon: 5.2214,
+    keywords: ['aeroport', 'aéroport', 'mrs', 'marignane', 'provence', 'avion'],
+  },
+  {
+    label: 'Gare de Marseille Saint-Charles, 13001 Marseille',
+    lat: 43.3027,
+    lon: 5.3806,
+    keywords: ['gare', 'saint-charles', 'saint charles', 'st charles', 'train'],
+  },
+  {
+    label: "Gare d'Aix-en-Provence TGV, 13290 Aix-en-Provence",
+    lat: 43.4552,
+    lon: 5.3175,
+    keywords: ['gare', 'aix', 'tgv', 'arbois'],
+  },
+  {
+    label: 'Port de Marseille (Môle Léon Gourret), 13015 Marseille',
+    lat: 43.3474,
+    lon: 5.3446,
+    keywords: ['port', 'croisiere', 'croisière', 'ferry', 'corse', 'gourret'],
+  },
+  {
+    label: 'Orange Vélodrome, 3 Boulevard Michelet, 13008 Marseille',
+    lat: 43.2698,
+    lon: 5.3959,
+    keywords: ['velodrome', 'vélodrome', 'stade', 'om', 'michelet'],
+  },
+  {
+    label: 'Hôpital de la Timone, 264 Rue Saint-Pierre, 13005 Marseille',
+    lat: 43.2903,
+    lon: 5.4024,
+    keywords: ['timone', 'hopital', 'hôpital', 'chu'],
+  },
+];
+
 type PhotonFeature = {
   geometry: {
     coordinates: [number, number];
@@ -39,6 +79,13 @@ type BanFeature = {
     label: string;
   };
 };
+
+function normalize(str: string): string {
+  return str
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '');
+}
 
 function formatPhotonLabel(p: PhotonFeature['properties']): string {
   const streetPart = [p.housenumber, p.street].filter(Boolean).join(' ');
@@ -75,8 +122,20 @@ export default function AddressInput({
 
   useEffect(() => {
     const q = value.trim();
+    const normQ = normalize(q);
+
+    // 1. Correspondance instantanée avec les lieux fréquents de Marseille
+    const localMatches: SelectedAddress[] =
+      normQ.length >= 2
+        ? POPULAR_PLACES.filter(
+            (p) =>
+              normalize(p.label).includes(normQ) ||
+              p.keywords.some((k) => normalize(k).includes(normQ) || normQ.includes(normalize(k)))
+          ).map(({ label: l, lat, lon }) => ({ label: l, lat, lon }))
+        : [];
+
     if (q.length < 3) {
-      setSuggestions([]);
+      setSuggestions(localMatches);
       setLoading(false);
       return;
     }
@@ -85,16 +144,18 @@ export default function AddressInput({
     const timer = setTimeout(async () => {
       setLoading(true);
       try {
-        // Appel en parallèle : API Adresse (rues/numéros) + Photon (aéroports/gares/POI)
+        // bbox couvrant largement la région PACA/France (lonMin,latMin,lonMax,latMax)
         const [banRes, photonRes] = await Promise.allSettled([
           fetch(
             `https://api-adresse.data.gouv.fr/search/?q=${encodeURIComponent(
               q
-            )}&limit=4&lat=43.2965&lon=5.3698`,
+            )}&limit=5&lat=43.2965&lon=5.3698`,
             { signal: controller.signal }
           ).then((r) => r.json()),
           fetch(
-            `https://photon.komoot.io/api/?q=${encodeURIComponent(q)}&limit=4`,
+            `https://photon.komoot.io/api/?q=${encodeURIComponent(
+              q
+            )}&lang=fr&limit=5&lat=43.2965&lon=5.3698&bbox=4.2,42.8,7.6,44.5`,
             { signal: controller.signal }
           ).then((r) => r.json()),
         ]);
@@ -103,24 +164,16 @@ export default function AddressInput({
         const seen = new Set<string>();
 
         const addUnique = (item: SelectedAddress) => {
-          const key = item.label.toLowerCase();
+          const key = normalize(item.label);
           if (!item.label || seen.has(key)) return;
           seen.add(key);
           combined.push(item);
         };
 
-        // 1. Résultats Photon (prioritaires si l'utilisateur tape un lieu comme "Aéroport")
-        if (photonRes.status === 'fulfilled' && photonRes.value?.features) {
-          for (const f of photonRes.value.features as PhotonFeature[]) {
-            addUnique({
-              label: formatPhotonLabel(f.properties),
-              lon: f.geometry.coordinates[0],
-              lat: f.geometry.coordinates[1],
-            });
-          }
-        }
+        // Priorité 1 : lieux fréquents locaux (ex: Aéroport Marseille Provence)
+        localMatches.forEach(addUnique);
 
-        // 2. Résultats API Adresse (rues et numéros exacts en France)
+        // Priorité 2 : API Adresse (rues et numéros exacts)
         if (banRes.status === 'fulfilled' && banRes.value?.features) {
           for (const f of banRes.value.features as BanFeature[]) {
             addUnique({
@@ -131,16 +184,26 @@ export default function AddressInput({
           }
         }
 
+        // Priorité 3 : Photon (POI région PACA)
+        if (photonRes.status === 'fulfilled' && photonRes.value?.features) {
+          for (const f of photonRes.value.features as PhotonFeature[]) {
+            addUnique({
+              label: formatPhotonLabel(f.properties),
+              lon: f.geometry.coordinates[0],
+              lat: f.geometry.coordinates[1],
+            });
+          }
+        }
+
         setSuggestions(combined.slice(0, 7));
       } catch (err) {
         if ((err as Error).name !== 'AbortError') {
-          console.error('Erreur recherche adresse:', err);
-          setSuggestions([]);
+          setSuggestions(localMatches);
         }
       } finally {
         setLoading(false);
       }
-    }, 250);
+    }, 200);
 
     return () => {
       clearTimeout(timer);
