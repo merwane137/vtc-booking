@@ -11,6 +11,8 @@ type Course = {
   pickup_address: string;
   dropoff_address: string;
   pickup_datetime: string;
+  is_round_trip: boolean | null;
+  return_datetime: string | null;
   estimated_price: number | null;
   status: 'pending' | 'confirmed' | 'completed' | 'cancelled';
 };
@@ -32,7 +34,9 @@ export default function SuiviPage() {
     const column = cleaned.includes('@') ? 'client_email' : 'client_phone';
     const { data, error } = await supabase
       .from('reservations')
-      .select('id, client_name, pickup_address, dropoff_address, pickup_datetime, estimated_price, status')
+      .select(
+        'id, client_name, pickup_address, dropoff_address, pickup_datetime, is_round_trip, return_datetime, estimated_price, status'
+      )
       .eq(column, cleaned)
       .order('pickup_datetime', { ascending: false });
 
@@ -93,32 +97,52 @@ export default function SuiviPage() {
               className="bg-zinc-900 border border-zinc-800 rounded-2xl p-5 space-y-3"
             >
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="text-xs text-zinc-400 inline-flex items-center gap-1.5">
-                  <Clock className="w-3.5 h-3.5" />
-                  {new Date(c.pickup_datetime).toLocaleString('fr-FR', {
-                    dateStyle: 'medium',
-                    timeStyle: 'short',
-                  })}
-                </span>
-                <span
-                  className={`text-xs px-2.5 py-1 rounded-full font-medium ${
-                    c.status === 'pending'
-                      ? 'bg-amber-400/10 text-amber-400'
+                <div className="space-y-1">
+                  <span className="text-xs text-zinc-400 inline-flex items-center gap-1.5">
+                    <Clock className="w-3.5 h-3.5" />
+                    {c.is_round_trip ? 'Aller : ' : ''}
+                    {new Date(c.pickup_datetime).toLocaleString('fr-FR', {
+                      dateStyle: 'medium',
+                      timeStyle: 'short',
+                    })}
+                  </span>
+                  {c.is_round_trip && c.return_datetime && (
+                    <span className="block text-xs text-emerald-400 pl-5">
+                      Retour :{' '}
+                      {new Date(c.return_datetime).toLocaleString('fr-FR', {
+                        dateStyle: 'medium',
+                        timeStyle: 'short',
+                      })}
+                    </span>
+                  )}
+                </div>
+
+                <div className="flex items-center gap-2">
+                  {c.is_round_trip && (
+                    <span className="text-xs px-2.5 py-1 rounded-full bg-purple-500/15 text-purple-300 font-medium">
+                      Aller-retour
+                    </span>
+                  )}
+                  <span
+                    className={`text-xs px-2.5 py-1 rounded-full font-medium ${
+                      c.status === 'pending'
+                        ? 'bg-amber-400/10 text-amber-400'
+                        : c.status === 'confirmed'
+                        ? 'bg-emerald-400/10 text-emerald-400'
+                        : c.status === 'completed'
+                        ? 'bg-blue-400/10 text-blue-400'
+                        : 'bg-red-400/10 text-red-400'
+                    }`}
+                  >
+                    {c.status === 'pending'
+                      ? 'En attente de validation'
                       : c.status === 'confirmed'
-                      ? 'bg-emerald-400/10 text-emerald-400'
+                      ? 'Confirmée'
                       : c.status === 'completed'
-                      ? 'bg-blue-400/10 text-blue-400'
-                      : 'bg-red-400/10 text-red-400'
-                  }`}
-                >
-                  {c.status === 'pending'
-                    ? 'En attente de validation'
-                    : c.status === 'confirmed'
-                    ? 'Confirmée'
-                    : c.status === 'completed'
-                    ? 'Terminée'
-                    : 'Annulée'}
-                </span>
+                      ? 'Terminée'
+                      : 'Annulée'}
+                  </span>
+                </div>
               </div>
 
               <div className="space-y-1 text-sm text-zinc-300">

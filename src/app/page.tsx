@@ -19,6 +19,8 @@ export default function Home() {
     pickup_address: '',
     dropoff_address: '',
     pickup_datetime: '',
+    is_round_trip: false,
+    return_datetime: '',
     passengers: 1,
     luggage: 0,
     notes: '',
@@ -39,6 +41,12 @@ export default function Home() {
 
   // Date minimale autorisée pour le champ HTML (calculée uniquement côté client)
   const [minDateTime, setMinDateTime] = useState('');
+
+  const totalPrice = estimate
+    ? formData.is_round_trip
+      ? estimate.price * 2
+      : estimate.price
+    : null;
 
   useEffect(() => {
     const now = new Date();
@@ -113,6 +121,15 @@ export default function Home() {
       return;
     }
 
+    // 4. Vérification de la date de retour (si aller-retour)
+    if (formData.is_round_trip) {
+      const returnDate = new Date(formData.return_datetime);
+      if (isNaN(returnDate.getTime()) || returnDate <= selectedDate) {
+        setError('La date et l’heure du retour doivent être après celles de l’aller.');
+        return;
+      }
+    }
+
     setLoading(true);
 
     try {
@@ -124,10 +141,14 @@ export default function Home() {
           pickup_address: formData.pickup_address,
           dropoff_address: formData.dropoff_address,
           pickup_datetime: selectedDate.toISOString(),
+          is_round_trip: formData.is_round_trip,
+          return_datetime: formData.is_round_trip
+            ? new Date(formData.return_datetime).toISOString()
+            : null,
           passengers: formData.passengers,
           luggage: formData.luggage,
-          estimated_price: estimate?.price ?? null,
-          distance_km: estimate?.distanceKm ?? null,
+          estimated_price: totalPrice,
+          distance_km: estimate ? (formData.is_round_trip ? estimate.distanceKm * 2 : estimate.distanceKm) : null,
           duration_min: estimate?.durationMin ?? null,
           notes: formData.notes.trim() || null,
           status: 'pending',
@@ -148,7 +169,9 @@ export default function Home() {
           pickup: formData.pickup_address,
           dropoff: formData.dropoff_address,
           datetime: formData.pickup_datetime,
-          price: estimate?.price ?? null,
+          isRoundTrip: formData.is_round_trip,
+          returnDatetime: formData.is_round_trip ? formData.return_datetime : null,
+          price: totalPrice,
         }),
       }).catch(() => {});
 
@@ -167,10 +190,14 @@ export default function Home() {
   const whatsappMessage = encodeURIComponent(
     `Bonjour, je viens de faire une demande de réservation VTC :\n` +
       `- Nom : ${formData.client_name}\n` +
+      `- Type : ${formData.is_round_trip ? 'Aller-retour' : 'Aller simple'}\n` +
       `- Départ : ${formData.pickup_address}\n` +
       `- Arrivée : ${formData.dropoff_address}\n` +
-      `- Date/Heure : ${formData.pickup_datetime.replace('T', ' ')}\n` +
-      (estimate ? `- Estimation : ${estimate.distanceKm} km (~${estimate.durationMin} min) • ${estimate.price} €\n` : '') +
+      `- Date/Heure aller : ${formData.pickup_datetime.replace('T', ' ')}\n` +
+      (formData.is_round_trip ? `- Date/Heure retour : ${formData.return_datetime.replace('T', ' ')}\n` : '') +
+      (estimate && totalPrice !== null
+        ? `- Estimation : ${formData.is_round_trip ? estimate.distanceKm * 2 : estimate.distanceKm} km (~${estimate.durationMin} min/trajet) • ${totalPrice} €\n`
+        : '') +
       `- Passagers : ${formData.passengers} | Bagages : ${formData.luggage}`
   );
 
@@ -277,6 +304,8 @@ export default function Home() {
                         pickup_address: '',
                         dropoff_address: '',
                         pickup_datetime: '',
+                        is_round_trip: false,
+                        return_datetime: '',
                         passengers: 1,
                         luggage: 0,
                         notes: '',
@@ -291,6 +320,43 @@ export default function Home() {
             ) : (
               <form onSubmit={handleSubmit} className="space-y-4">
                 <h2 className="text-xl font-semibold mb-2">Demander une course</h2>
+
+                <div className="grid grid-cols-2 gap-2 p-1 rounded-xl bg-zinc-950/80 border border-zinc-700/70">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setFormData((prev) => ({
+                        ...prev,
+                        is_round_trip: false,
+                        return_datetime: '',
+                      }))
+                    }
+                    className={`py-2 rounded-lg text-sm font-medium transition cursor-pointer ${
+                      !formData.is_round_trip
+                        ? 'bg-amber-400 text-zinc-950'
+                        : 'text-zinc-300 hover:text-white'
+                    }`}
+                  >
+                    Aller simple
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setFormData((prev) => ({
+                        ...prev,
+                        is_round_trip: true,
+                      }))
+                    }
+                    className={`py-2 rounded-lg text-sm font-medium transition cursor-pointer ${
+                      formData.is_round_trip
+                        ? 'bg-amber-400 text-zinc-950'
+                        : 'text-zinc-300 hover:text-white'
+                    }`}
+                  >
+                    Aller-retour
+                  </button>
+                </div>
+
                 {error && (
                   <div className="p-3 rounded-lg bg-red-500/10 border border-red-500/30 text-red-400 text-sm">
                     {error}
@@ -371,23 +437,27 @@ export default function Home() {
                   <p className="text-xs text-zinc-300 animate-pulse">Calcul de la distance et du tarif...</p>
                 )}
 
-                {estimate && (
+                {estimate && totalPrice !== null && (
                   <div className="p-3.5 rounded-xl bg-amber-400/10 border border-amber-400/30 flex items-center justify-between">
                     <div className="space-y-0.5">
                       <p className="text-xs text-amber-300 font-medium flex items-center gap-1.5">
-                        <Route className="w-3.5 h-3.5" /> {estimate.distanceKm} km
+                        <Route className="w-3.5 h-3.5" />{' '}
+                        {formData.is_round_trip
+                          ? `Aller-retour • ${estimate.distanceKm * 2} km`
+                          : `${estimate.distanceKm} km`}
                         <span className="text-zinc-500">•</span>
                         <Clock className="w-3.5 h-3.5" /> ~{estimate.durationMin} min
                       </p>
                       <p className="text-[11px] text-zinc-300">Tarif estimé (hors majoration nuit/férié)</p>
                     </div>
-                    <p className="text-xl font-bold text-amber-400">{estimate.price} €</p>
+                    <p className="text-xl font-bold text-amber-400">{totalPrice} €</p>
                   </div>
                 )}
 
                 <div>
                   <label className="flex items-center gap-1 text-xs text-zinc-300 mb-1">
-                    <Calendar className="w-3.5 h-3.5 text-amber-400" /> Date et heure *
+                    <Calendar className="w-3.5 h-3.5 text-amber-400" />{' '}
+                    {formData.is_round_trip ? "Date et heure de l'aller *" : 'Date et heure *'}
                   </label>
                   <input
                     required
@@ -399,6 +469,23 @@ export default function Home() {
                     className="w-full rounded-lg bg-zinc-950/80 border border-zinc-700/70 px-3 py-2 text-sm focus:outline-none focus:border-amber-400 [color-scheme:dark]"
                   />
                 </div>
+
+                {formData.is_round_trip && (
+                  <div>
+                    <label className="flex items-center gap-1 text-xs text-zinc-300 mb-1">
+                      <Calendar className="w-3.5 h-3.5 text-emerald-400" /> Date et heure du retour *
+                    </label>
+                    <input
+                      required
+                      type="datetime-local"
+                      name="return_datetime"
+                      min={formData.pickup_datetime || minDateTime || undefined}
+                      value={formData.return_datetime}
+                      onChange={handleChange}
+                      className="w-full rounded-lg bg-zinc-950/80 border border-zinc-700/70 px-3 py-2 text-sm focus:outline-none focus:border-amber-400 [color-scheme:dark]"
+                    />
+                  </div>
+                )}
 
                 <div className="grid grid-cols-2 gap-3">
                   <div>

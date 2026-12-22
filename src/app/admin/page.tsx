@@ -13,6 +13,8 @@ type Reservation = {
   pickup_address: string;
   dropoff_address: string;
   pickup_datetime: string;
+  is_round_trip: boolean | null;
+  return_datetime: string | null;
   passengers: number;
   luggage: number;
   estimated_price: number | null;
@@ -77,9 +79,12 @@ export default function AdminPage() {
             type: status,
             to: r.client_email,
             clientName: r.client_name,
+            clientPhone: r.client_phone,
             pickup: r.pickup_address,
             dropoff: r.dropoff_address,
             datetime: r.pickup_datetime,
+            isRoundTrip: Boolean(r.is_round_trip),
+            returnDatetime: r.return_datetime,
             price: r.estimated_price,
           }),
         }).catch(() => {});
@@ -191,6 +196,8 @@ export default function AdminPage() {
                 r.pickup_address
               )}&daddr=${encodeURIComponent(r.dropoff_address)}&output=embed`;
 
+              const cleanPhone = r.client_phone.replace(/[\s.-]/g, '');
+
               return (
                 <div
                   key={r.id}
@@ -220,6 +227,11 @@ export default function AdminPage() {
                             ? 'Terminée'
                             : 'Annulée'}
                         </span>
+                        {r.is_round_trip && (
+                          <span className="text-xs px-2.5 py-0.5 rounded-full bg-purple-500/15 text-purple-300 font-medium">
+                            Aller-retour
+                          </span>
+                        )}
                         {r.estimated_price && (
                           <span className="text-xs px-2.5 py-0.5 rounded-full bg-zinc-800 text-amber-400 font-semibold">
                             {r.estimated_price} €
@@ -245,11 +257,22 @@ export default function AdminPage() {
                       <p className="text-xs text-zinc-400 flex flex-wrap items-center gap-2 pt-1">
                         <span className="inline-flex items-center gap-1">
                           <Clock className="w-3.5 h-3.5" />
+                          {r.is_round_trip ? 'Aller : ' : ''}
                           {new Date(r.pickup_datetime).toLocaleString('fr-FR')}
                         </span>
+                        {r.is_round_trip && r.return_datetime && (
+                          <span className="inline-flex items-center gap-1 text-emerald-400">
+                            • Retour : {new Date(r.return_datetime).toLocaleString('fr-FR')}
+                          </span>
+                        )}
                         <span>• {r.passengers} passager(s)</span>
                         <span>• {r.luggage} bagage(s)</span>
-                        <span>• Tél : {r.client_phone}</span>
+                        <span>
+                          • Tél :{' '}
+                          <a href={`tel:${cleanPhone}`} className="text-amber-400 hover:underline">
+                            {r.client_phone}
+                          </a>
+                        </span>
                         {(r.distance_km || r.duration_min) && (
                           <span className="text-amber-300 font-medium">
                             • {r.distance_km ?? '?'} km (~{r.duration_min ?? '?'} min)

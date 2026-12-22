@@ -12,17 +12,49 @@ const DRIVER_EMAIL = process.env.DRIVER_EMAIL;
 export async function POST(request: Request) {
   try {
     const body = await request.json();
-    const { type, to, clientName, clientPhone, pickup, dropoff, datetime, price } = body;
+    const {
+      type,
+      to,
+      clientName,
+      clientPhone,
+      pickup,
+      dropoff,
+      datetime,
+      isRoundTrip,
+      returnDatetime,
+      price,
+    } = body;
 
     const formattedDate = new Date(datetime).toLocaleString('fr-FR', {
       dateStyle: 'full',
       timeStyle: 'short',
     });
 
+    const formattedReturnDate =
+      isRoundTrip && returnDatetime
+        ? new Date(returnDatetime).toLocaleString('fr-FR', {
+            dateStyle: 'full',
+            timeStyle: 'short',
+          })
+        : null;
+
+    const cleanPhone = clientPhone ? String(clientPhone).replace(/[\s.-]/g, '') : '';
+
     const recapHtml = `
       <div style="background:#18181b; border:1px solid #27272a; padding:16px; border-radius:8px; margin:20px 0;">
-        <p style="margin:4px 0;"><strong>Client :</strong> ${clientName} ${clientPhone ? `(${clientPhone})` : ''}</p>
-        <p style="margin:4px 0;"><strong>Date / Heure :</strong> ${formattedDate}</p>
+        <p style="margin:4px 0;"><strong>Client :</strong> ${clientName}</p>
+        ${
+          clientPhone
+            ? `<p style="margin:4px 0;"><strong>Téléphone :</strong> <a href="tel:${cleanPhone}" style="color:#fbbf24; text-decoration:none;">${clientPhone}</a></p>`
+            : ''
+        }
+        <p style="margin:4px 0;"><strong>Type de trajet :</strong> ${isRoundTrip ? 'Aller-retour' : 'Aller simple'}</p>
+        <p style="margin:4px 0;"><strong>${isRoundTrip ? 'Aller' : 'Date / Heure'} :</strong> ${formattedDate}</p>
+        ${
+          formattedReturnDate
+            ? `<p style="margin:4px 0;"><strong>Retour :</strong> ${formattedReturnDate}</p>`
+            : ''
+        }
         <p style="margin:4px 0;"><strong>Départ :</strong> ${pickup}</p>
         <p style="margin:4px 0;"><strong>Arrivée :</strong> ${dropoff}</p>
         ${price ? `<p style="margin:4px 0;"><strong>Tarif estimé :</strong> ${price} €</p>` : ''}
@@ -38,11 +70,11 @@ export async function POST(request: Request) {
       if (type === 'received') {
         subject = 'Demande de réservation VTC bien reçue';
         title = 'Demande enregistrée';
-        message = `Votre demande de course pour le <strong>${formattedDate}</strong> a bien été transmise au chauffeur. Vous recevrez une confirmation rapidement.`;
+        message = `Votre demande de course${isRoundTrip ? ' (aller-retour)' : ''} pour le <strong>${formattedDate}</strong> a bien été transmise au chauffeur. Vous recevrez une confirmation rapidement.`;
       } else if (type === 'confirmed') {
         subject = 'Votre course VTC est confirmée !';
         title = 'Course confirmée';
-        message = `Bonne nouvelle : votre chauffeur a <strong>confirmé</strong> votre réservation pour le <strong>${formattedDate}</strong>.`;
+        message = `Bonne nouvelle : votre chauffeur a <strong>confirmé</strong> votre réservation${isRoundTrip ? ' (aller-retour)' : ''} pour le <strong>${formattedDate}</strong>.`;
       } else if (type === 'cancelled') {
         subject = 'Votre demande de course VTC';
         title = 'Course indisponible';
@@ -75,7 +107,7 @@ export async function POST(request: Request) {
       let driverTitle = 'Mise à jour de course';
 
       if (type === 'received') {
-        driverSubject = `Nouvelle demande VTC — ${clientName}`;
+        driverSubject = `Nouvelle demande VTC${isRoundTrip ? ' (A/R)' : ''} — ${clientName}`;
         driverTitle = 'Nouvelle demande à valider';
       } else if (type === 'confirmed') {
         driverSubject = `Course confirmée — ${clientName}`;
