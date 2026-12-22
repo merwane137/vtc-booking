@@ -69,7 +69,7 @@ export default function AdminPage() {
   const updateStatus = async (r: Reservation, status: Reservation['status']) => {
     const { error } = await supabase.from('reservations').update({ status }).eq('id', r.id);
     if (!error) {
-      if ((status === 'confirmed' || status === 'cancelled') && r.client_email) {
+      if (status === 'confirmed' || status === 'cancelled') {
         fetch('/api/send-email', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -92,10 +92,23 @@ export default function AdminPage() {
     const ok = window.confirm('Supprimer définitivement cette réservation ?');
     if (!ok) return;
 
-    const { error } = await supabase.from('reservations').delete().eq('id', id);
-    if (!error) {
-      setReservations((prev) => prev.filter((r) => r.id !== id));
+    const { data, error } = await supabase
+      .from('reservations')
+      .delete()
+      .eq('id', id)
+      .select();
+
+    if (error) {
+      alert(`Erreur lors de la suppression : ${error.message}`);
+      return;
     }
+
+    if (!data || data.length === 0) {
+      alert("Suppression bloquée par Supabase (vérifie la règle RLS DELETE).");
+      return;
+    }
+
+    setReservations((prev) => prev.filter((r) => r.id !== id));
   };
 
   if (loading) {

@@ -3,7 +3,7 @@ import { Resend } from 'resend';
 
 const resend = new Resend(process.env.RESEND_API_KEY);
 
-// En mode test, FROM_EMAIL reste onboarding@resend.dev.
+// En mode test : onboarding@resend.dev
 // Dès que vtc-marseille.eu.org est validé, remplace par :
 // 'VTC Privé <reservation@vtc-marseille.eu.org>'
 const FROM_EMAIL = 'VTC Privé <onboarding@resend.dev>';
@@ -63,20 +63,30 @@ export async function POST(request: Request) {
             <p>Bonjour <strong>${clientName}</strong>,</p>
             <p>${message}</p>
             ${recapHtml}
-            <p style="font-size:12px; color:#a1a1aa;">VTC Privé — Toyota Corolla Touring Sports Hybride</p>
+            <p style="font-size:12px; color:#a1a1aa;">VTC Privé Marseille</p>
           </div>
         `,
       });
     }
 
-    // 2. Email au CHAUFFEUR (nouvelle demande ou rappel)
-    if (DRIVER_EMAIL && (type === 'received' || type === 'reminder')) {
-      const driverSubject =
-        type === 'received'
-          ? `Nouvelle demande VTC — ${clientName}`
-          : `Rappel course demain — ${clientName}`;
-      const driverTitle =
-        type === 'received' ? 'Nouvelle demande à valider' : 'Rappel de course (24h)';
+    // 2. Email au CHAUFFEUR (sur toutes les étapes : reçue, confirmée, refusée, rappel)
+    if (DRIVER_EMAIL) {
+      let driverSubject = `Notification VTC — ${clientName}`;
+      let driverTitle = 'Mise à jour de course';
+
+      if (type === 'received') {
+        driverSubject = `Nouvelle demande VTC — ${clientName}`;
+        driverTitle = 'Nouvelle demande à valider';
+      } else if (type === 'confirmed') {
+        driverSubject = `Course confirmée — ${clientName}`;
+        driverTitle = 'Course acceptée et confirmée';
+      } else if (type === 'cancelled') {
+        driverSubject = `Course refusée — ${clientName}`;
+        driverTitle = 'Course annulée / refusée';
+      } else if (type === 'reminder') {
+        driverSubject = `Rappel course demain — ${clientName}`;
+        driverTitle = 'Rappel de course (24h)';
+      }
 
       await resend.emails.send({
         from: FROM_EMAIL,
