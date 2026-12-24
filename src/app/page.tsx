@@ -5,6 +5,7 @@ import { supabase } from '@/lib/supabase';
 import { Car, Calendar, Users, Briefcase, CheckCircle2, Phone, Route, Clock } from 'lucide-react';
 import Link from 'next/link';
 import AddressInput, { SelectedAddress } from '@/components/AddressInput';
+import ThemeToggle from '@/components/ThemeToggle';
 
 // Grille tarifaire modifiable facilement
 const BASE_FARE = 10; // Prise en charge (€)
@@ -202,7 +203,7 @@ export default function Home() {
   );
 
   return (
-    <main className="relative min-h-screen bg-zinc-950 text-zinc-100 overflow-hidden">
+    <main className="relative min-h-screen bg-zinc-50 text-zinc-900 dark:bg-zinc-950 dark:text-zinc-100 overflow-hidden transition-colors">
       {/* Vidéo en arrière-plan */}
       <div className="fixed inset-0 z-0 pointer-events-none">
         <video
@@ -211,31 +212,38 @@ export default function Home() {
           muted
           playsInline
           poster="/corolla-vtc.jpg"
-          className="w-full h-full object-cover opacity-50"
+          className="w-full h-full object-cover opacity-35 dark:opacity-50"
         >
           <source src="/corolla-bg.mp4" type="video/mp4" />
         </video>
-        {/* Voile sombre dégradé pour garder le texte lisible */}
-        <div className="absolute inset-0 bg-gradient-to-b from-zinc-950/70 via-zinc-950/55 to-zinc-950/90" />
+        {/* Voile adaptatif clair / sombre pour garder le texte lisible */}
+        <div className="absolute inset-0 bg-gradient-to-b from-white/80 via-white/65 to-white/95 dark:from-zinc-950/70 dark:via-zinc-950/55 dark:to-zinc-950/90" />
       </div>
 
       {/* Contenu au-dessus de la vidéo */}
       <div className="relative z-10 min-h-screen flex flex-col">
-        <header className="border-b border-zinc-800/70 bg-zinc-950/60 backdrop-blur-md sticky top-0 z-20">
-          <div className="max-w-5xl mx-auto px-4 py-4 flex items-center justify-between">
+        <header className="border-b border-zinc-200/80 dark:border-zinc-800/70 bg-white/75 dark:bg-zinc-950/60 backdrop-blur-md sticky top-0 z-20">
+          <div className="max-w-5xl mx-auto px-4 py-4 flex items-center justify-between gap-2">
             <div className="flex items-center gap-2 font-semibold text-lg tracking-wide">
-              <Car className="w-6 h-6 text-amber-400" />
+              <Car className="w-6 h-6 text-amber-500 dark:text-amber-400" />
               <span>
-                VTC <span className="text-amber-400">Privé</span>
+                VTC <span className="text-amber-500 dark:text-amber-400">Privé</span>
               </span>
             </div>
-            <div className="flex items-center gap-4">
-              <Link href="/suivi" className="text-xs text-zinc-300 hover:text-amber-400">
+            <div className="flex items-center gap-3 sm:gap-4">
+              <Link
+                href="/suivi"
+                className="text-xs text-zinc-600 hover:text-amber-600 dark:text-zinc-300 dark:hover:text-amber-400"
+              >
                 Mes courses
               </Link>
-              <Link href="/admin" className="text-xs text-zinc-400 hover:text-zinc-200">
+              <Link
+                href="/admin"
+                className="text-xs text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-200"
+              >
                 Espace chauffeur
               </Link>
+              <ThemeToggle />
               <a
                 href="#reserver"
                 className="bg-amber-400 hover:bg-amber-300 text-zinc-950 font-medium px-4 py-2 rounded-lg text-sm transition"
@@ -248,37 +256,41 @@ export default function Home() {
 
         <section className="flex-1 max-w-5xl w-full mx-auto px-4 py-12 grid md:grid-cols-2 gap-10 items-start">
           <div className="space-y-6">
-            <span className="inline-block text-xs font-semibold uppercase tracking-widest text-amber-400 bg-amber-400/10 border border-amber-400/20 px-3 py-1 rounded-full">
+            <span className="inline-block text-xs font-semibold uppercase tracking-widest text-amber-600 dark:text-amber-400 bg-amber-400/15 dark:bg-amber-400/10 border border-amber-500/30 dark:border-amber-400/20 px-3 py-1 rounded-full">
               Chauffeur privé sur réservation
             </span>
             <h1 className="text-4xl sm:text-5xl font-bold leading-tight">
               Vos trajets sur mesure, en toute sérénité.
             </h1>
-            <p className="text-zinc-300 text-lg">
+            <p className="text-zinc-600 dark:text-zinc-300 text-lg">
               Transferts gare &amp; aéroport, déplacements professionnels ou longue distance.
             </p>
 
             <div className="grid grid-cols-2 gap-4">
-              <div className="p-4 rounded-xl bg-zinc-900/70 backdrop-blur-md border border-zinc-700/60">
-                <p className="font-semibold text-amber-400">Aéroport Marseille Provence</p>
-                <p className="text-sm text-zinc-300 mt-1">À partir de 40 €</p>
+              <div className="p-4 rounded-xl bg-white/80 dark:bg-zinc-900/70 backdrop-blur-md border border-zinc-200 dark:border-zinc-700/60 shadow-sm">
+                <p className="font-semibold text-amber-600 dark:text-amber-400">
+                  Aéroport Marseille Provence
+                </p>
+                <p className="text-sm text-zinc-600 dark:text-zinc-300 mt-1">À partir de 40 €</p>
               </div>
-              <div className="p-4 rounded-xl bg-zinc-900/70 backdrop-blur-md border border-zinc-700/60">
-                <p className="font-semibold text-amber-400">Gare Saint-Charles</p>
-                <p className="text-sm text-zinc-300 mt-1">À partir de 20 €</p>
+              <div className="p-4 rounded-xl bg-white/80 dark:bg-zinc-900/70 backdrop-blur-md border border-zinc-200 dark:border-zinc-700/60 shadow-sm">
+                <p className="font-semibold text-amber-600 dark:text-amber-400">
+                  Gare Saint-Charles
+                </p>
+                <p className="text-sm text-zinc-600 dark:text-zinc-300 mt-1">À partir de 20 €</p>
               </div>
             </div>
           </div>
 
           <div
             id="reserver"
-            className="bg-zinc-900/75 backdrop-blur-md border border-zinc-700/60 rounded-2xl p-6 shadow-2xl"
+            className="bg-white/85 dark:bg-zinc-900/75 backdrop-blur-md border border-zinc-200 dark:border-zinc-700/60 rounded-2xl p-6 shadow-2xl"
           >
             {submitted ? (
               <div className="text-center py-8 space-y-4">
-                <CheckCircle2 className="w-14 h-14 text-emerald-400 mx-auto" />
+                <CheckCircle2 className="w-14 h-14 text-emerald-500 dark:text-emerald-400 mx-auto" />
                 <h2 className="text-2xl font-bold">Demande envoyée !</h2>
-                <p className="text-zinc-300 text-sm">
+                <p className="text-zinc-600 dark:text-zinc-300 text-sm">
                   Merci <strong>{formData.client_name}</strong>. Votre demande est enregistrée.
                 </p>
                 <div className="flex flex-col gap-3 pt-4">
@@ -311,7 +323,7 @@ export default function Home() {
                         notes: '',
                       });
                     }}
-                    className="text-sm text-zinc-300 hover:text-white underline cursor-pointer"
+                    className="text-sm text-zinc-600 hover:text-zinc-900 dark:text-zinc-300 dark:hover:text-white underline cursor-pointer"
                   >
                     Faire une autre réservation
                   </button>
@@ -321,7 +333,7 @@ export default function Home() {
               <form onSubmit={handleSubmit} className="space-y-4">
                 <h2 className="text-xl font-semibold mb-2">Demander une course</h2>
 
-                <div className="grid grid-cols-2 gap-2 p-1 rounded-xl bg-zinc-950/80 border border-zinc-700/70">
+                <div className="grid grid-cols-2 gap-2 p-1 rounded-xl bg-zinc-100 dark:bg-zinc-950/80 border border-zinc-200 dark:border-zinc-700/70">
                   <button
                     type="button"
                     onClick={() =>
@@ -334,7 +346,7 @@ export default function Home() {
                     className={`py-2 rounded-lg text-sm font-medium transition cursor-pointer ${
                       !formData.is_round_trip
                         ? 'bg-amber-400 text-zinc-950'
-                        : 'text-zinc-300 hover:text-white'
+                        : 'text-zinc-600 hover:text-zinc-900 dark:text-zinc-300 dark:hover:text-white'
                     }`}
                   >
                     Aller simple
@@ -350,7 +362,7 @@ export default function Home() {
                     className={`py-2 rounded-lg text-sm font-medium transition cursor-pointer ${
                       formData.is_round_trip
                         ? 'bg-amber-400 text-zinc-950'
-                        : 'text-zinc-300 hover:text-white'
+                        : 'text-zinc-600 hover:text-zinc-900 dark:text-zinc-300 dark:hover:text-white'
                     }`}
                   >
                     Aller-retour
@@ -358,14 +370,16 @@ export default function Home() {
                 </div>
 
                 {error && (
-                  <div className="p-3 rounded-lg bg-red-500/10 border border-red-500/30 text-red-400 text-sm">
+                  <div className="p-3 rounded-lg bg-red-500/10 border border-red-500/30 text-red-600 dark:text-red-400 text-sm">
                     {error}
                   </div>
                 )}
 
                 <div className="grid sm:grid-cols-2 gap-3">
                   <div>
-                    <label className="block text-xs text-zinc-300 mb-1">Nom complet *</label>
+                    <label className="block text-xs text-zinc-600 dark:text-zinc-300 mb-1">
+                      Nom complet *
+                    </label>
                     <input
                       required
                       type="text"
@@ -373,11 +387,13 @@ export default function Home() {
                       value={formData.client_name}
                       onChange={handleChange}
                       placeholder="Jean Dupont"
-                      className="w-full rounded-lg bg-zinc-950/80 border border-zinc-700/70 px-3 py-2 text-sm focus:outline-none focus:border-amber-400"
+                      className="w-full rounded-lg bg-white dark:bg-zinc-950/80 border border-zinc-300 dark:border-zinc-700/70 text-zinc-900 dark:text-zinc-100 px-3 py-2 text-sm focus:outline-none focus:border-amber-400"
                     />
                   </div>
                   <div>
-                    <label className="block text-xs text-zinc-300 mb-1">Téléphone *</label>
+                    <label className="block text-xs text-zinc-600 dark:text-zinc-300 mb-1">
+                      Téléphone *
+                    </label>
                     <input
                       required
                       type="tel"
@@ -386,20 +402,22 @@ export default function Home() {
                       value={formData.client_phone}
                       onChange={handleChange}
                       placeholder="06 12 34 56 78"
-                      className="w-full rounded-lg bg-zinc-950/80 border border-zinc-700/70 px-3 py-2 text-sm focus:outline-none focus:border-amber-400"
+                      className="w-full rounded-lg bg-white dark:bg-zinc-950/80 border border-zinc-300 dark:border-zinc-700/70 text-zinc-900 dark:text-zinc-100 px-3 py-2 text-sm focus:outline-none focus:border-amber-400"
                     />
                   </div>
                 </div>
 
                 <div>
-                  <label className="block text-xs text-zinc-300 mb-1">Email (optionnel)</label>
+                  <label className="block text-xs text-zinc-600 dark:text-zinc-300 mb-1">
+                    Email (optionnel)
+                  </label>
                   <input
                     type="email"
                     name="client_email"
                     value={formData.client_email}
                     onChange={handleChange}
                     placeholder="jean@email.com"
-                    className="w-full rounded-lg bg-zinc-950/80 border border-zinc-700/70 px-3 py-2 text-sm focus:outline-none focus:border-amber-400"
+                    className="w-full rounded-lg bg-white dark:bg-zinc-950/80 border border-zinc-300 dark:border-zinc-700/70 text-zinc-900 dark:text-zinc-100 px-3 py-2 text-sm focus:outline-none focus:border-amber-400"
                   />
                 </div>
 
@@ -415,7 +433,7 @@ export default function Home() {
                     setFormData((prev) => ({ ...prev, pickup_address: addr.label }));
                     setPickupCoords(addr);
                   }}
-                  iconColor="text-amber-400"
+                  iconColor="text-amber-500 dark:text-amber-400"
                 />
 
                 <AddressInput
@@ -430,33 +448,39 @@ export default function Home() {
                     setFormData((prev) => ({ ...prev, dropoff_address: addr.label }));
                     setDropoffCoords(addr);
                   }}
-                  iconColor="text-emerald-400"
+                  iconColor="text-emerald-500 dark:text-emerald-400"
                 />
 
                 {estimating && (
-                  <p className="text-xs text-zinc-300 animate-pulse">Calcul de la distance et du tarif...</p>
+                  <p className="text-xs text-zinc-600 dark:text-zinc-300 animate-pulse">
+                    Calcul de la distance et du tarif...
+                  </p>
                 )}
 
                 {estimate && totalPrice !== null && (
-                  <div className="p-3.5 rounded-xl bg-amber-400/10 border border-amber-400/30 flex items-center justify-between">
+                  <div className="p-3.5 rounded-xl bg-amber-400/15 dark:bg-amber-400/10 border border-amber-500/30 dark:border-amber-400/30 flex items-center justify-between">
                     <div className="space-y-0.5">
-                      <p className="text-xs text-amber-300 font-medium flex items-center gap-1.5">
+                      <p className="text-xs text-amber-700 dark:text-amber-300 font-medium flex items-center gap-1.5">
                         <Route className="w-3.5 h-3.5" />{' '}
                         {formData.is_round_trip
                           ? `Aller-retour • ${estimate.distanceKm * 2} km`
                           : `${estimate.distanceKm} km`}
-                        <span className="text-zinc-500">•</span>
+                        <span className="text-zinc-400 dark:text-zinc-500">•</span>
                         <Clock className="w-3.5 h-3.5" /> ~{estimate.durationMin} min
                       </p>
-                      <p className="text-[11px] text-zinc-300">Tarif estimé (hors majoration nuit/férié)</p>
+                      <p className="text-[11px] text-zinc-600 dark:text-zinc-300">
+                        Tarif estimé (hors majoration nuit/férié)
+                      </p>
                     </div>
-                    <p className="text-xl font-bold text-amber-400">{totalPrice} €</p>
+                    <p className="text-xl font-bold text-amber-600 dark:text-amber-400">
+                      {totalPrice} €
+                    </p>
                   </div>
                 )}
 
                 <div>
-                  <label className="flex items-center gap-1 text-xs text-zinc-300 mb-1">
-                    <Calendar className="w-3.5 h-3.5 text-amber-400" />{' '}
+                  <label className="flex items-center gap-1 text-xs text-zinc-600 dark:text-zinc-300 mb-1">
+                    <Calendar className="w-3.5 h-3.5 text-amber-500 dark:text-amber-400" />{' '}
                     {formData.is_round_trip ? "Date et heure de l'aller *" : 'Date et heure *'}
                   </label>
                   <input
@@ -466,14 +490,14 @@ export default function Home() {
                     min={minDateTime || undefined}
                     value={formData.pickup_datetime}
                     onChange={handleChange}
-                    className="w-full rounded-lg bg-zinc-950/80 border border-zinc-700/70 px-3 py-2 text-sm focus:outline-none focus:border-amber-400 [color-scheme:dark]"
+                    className="w-full rounded-lg bg-white dark:bg-zinc-950/80 border border-zinc-300 dark:border-zinc-700/70 text-zinc-900 dark:text-zinc-100 px-3 py-2 text-sm focus:outline-none focus:border-amber-400 dark:[color-scheme:dark]"
                   />
                 </div>
 
                 {formData.is_round_trip && (
                   <div>
-                    <label className="flex items-center gap-1 text-xs text-zinc-300 mb-1">
-                      <Calendar className="w-3.5 h-3.5 text-emerald-400" /> Date et heure du retour *
+                    <label className="flex items-center gap-1 text-xs text-zinc-600 dark:text-zinc-300 mb-1">
+                      <Calendar className="w-3.5 h-3.5 text-emerald-500 dark:text-emerald-400" /> Date et heure du retour *
                     </label>
                     <input
                       required
@@ -482,14 +506,14 @@ export default function Home() {
                       min={formData.pickup_datetime || minDateTime || undefined}
                       value={formData.return_datetime}
                       onChange={handleChange}
-                      className="w-full rounded-lg bg-zinc-950/80 border border-zinc-700/70 px-3 py-2 text-sm focus:outline-none focus:border-amber-400 [color-scheme:dark]"
+                      className="w-full rounded-lg bg-white dark:bg-zinc-950/80 border border-zinc-300 dark:border-zinc-700/70 text-zinc-900 dark:text-zinc-100 px-3 py-2 text-sm focus:outline-none focus:border-amber-400 dark:[color-scheme:dark]"
                     />
                   </div>
                 )}
 
                 <div className="grid grid-cols-2 gap-3">
                   <div>
-                    <label className="flex items-center gap-1 text-xs text-zinc-300 mb-1">
+                    <label className="flex items-center gap-1 text-xs text-zinc-600 dark:text-zinc-300 mb-1">
                       <Users className="w-3.5 h-3.5" /> Passagers
                     </label>
                     <input
@@ -499,11 +523,11 @@ export default function Home() {
                       max={4}
                       value={formData.passengers}
                       onChange={handleChange}
-                      className="w-full rounded-lg bg-zinc-950/80 border border-zinc-700/70 px-3 py-2 text-sm focus:outline-none focus:border-amber-400"
+                      className="w-full rounded-lg bg-white dark:bg-zinc-950/80 border border-zinc-300 dark:border-zinc-700/70 text-zinc-900 dark:text-zinc-100 px-3 py-2 text-sm focus:outline-none focus:border-amber-400"
                     />
                   </div>
                   <div>
-                    <label className="flex items-center gap-1 text-xs text-zinc-300 mb-1">
+                    <label className="flex items-center gap-1 text-xs text-zinc-600 dark:text-zinc-300 mb-1">
                       <Briefcase className="w-3.5 h-3.5" /> Bagages
                     </label>
                     <input
@@ -513,20 +537,22 @@ export default function Home() {
                       max={6}
                       value={formData.luggage}
                       onChange={handleChange}
-                      className="w-full rounded-lg bg-zinc-950/80 border border-zinc-700/70 px-3 py-2 text-sm focus:outline-none focus:border-amber-400"
+                      className="w-full rounded-lg bg-white dark:bg-zinc-950/80 border border-zinc-300 dark:border-zinc-700/70 text-zinc-900 dark:text-zinc-100 px-3 py-2 text-sm focus:outline-none focus:border-amber-400"
                     />
                   </div>
                 </div>
 
                 <div>
-                  <label className="block text-xs text-zinc-300 mb-1">Précisions (n° de vol, siège bébé...)</label>
+                  <label className="block text-xs text-zinc-600 dark:text-zinc-300 mb-1">
+                    Précisions (n° de vol, siège bébé...)
+                  </label>
                   <textarea
                     name="notes"
                     rows={2}
                     value={formData.notes}
                     onChange={handleChange}
                     placeholder="Informations utiles pour le chauffeur"
-                    className="w-full rounded-lg bg-zinc-950/80 border border-zinc-700/70 px-3 py-2 text-sm focus:outline-none focus:border-amber-400 resize-none"
+                    className="w-full rounded-lg bg-white dark:bg-zinc-950/80 border border-zinc-300 dark:border-zinc-700/70 text-zinc-900 dark:text-zinc-100 px-3 py-2 text-sm focus:outline-none focus:border-amber-400 resize-none"
                   />
                 </div>
 
@@ -542,12 +568,12 @@ export default function Home() {
           </div>
         </section>
 
-        <footer className="border-t border-zinc-800/70 bg-zinc-950/60 backdrop-blur-md py-6 mt-12">
-          <div className="max-w-5xl mx-auto px-4 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-zinc-400">
+        <footer className="border-t border-zinc-200/80 dark:border-zinc-800/70 bg-white/75 dark:bg-zinc-950/60 backdrop-blur-md py-6 mt-12">
+          <div className="max-w-5xl mx-auto px-4 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-zinc-500 dark:text-zinc-400">
             <p>© 2026 VTC Privé Marseille. Tous droits réservés.</p>
             <p>
               Site conçu et développé par{' '}
-              <span className="text-amber-400 font-medium">Merwane Chouiter</span>
+              <span className="text-amber-600 dark:text-amber-400 font-medium">Merwane Chouiter</span>
             </p>
           </div>
         </footer>

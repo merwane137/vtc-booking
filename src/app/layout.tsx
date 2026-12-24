@@ -16,6 +16,8 @@ export const metadata: Metadata = {
   title: 'VTC Privé Marseille — Chauffeur privé sur réservation',
   description:
     'Réservez votre chauffeur privé VTC à Marseille : transferts Aéroport Marseille Provence, Gare Saint-Charles et trajets toutes distances.',
+  authors: [{ name: 'Merwane Chouiter' }],
+  creator: 'Merwane Chouiter',
   openGraph: {
     title: 'VTC Privé Marseille',
     description:
@@ -30,8 +32,9 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
-      lang="en"
-      className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
+      lang="fr"
+      className={`${geistSans.variable} ${geistMono.variable} dark h-full antialiased`}
+      suppressHydrationWarning
     >
       <body className="min-h-full flex flex-col">{children}</body>
     </html>
